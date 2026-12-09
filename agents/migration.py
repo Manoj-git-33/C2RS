@@ -1,0 +1,152 @@
+"""Rust Migration Agent (Agent 4): Generates and repairs idiomatic Rust code."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from core.llm_client import LLMClient
+from models.analysis_models import CAnalysisReport
+from models.migration_models import CompilationResult, GeneratedRustCode, MigrationPlan
+
+logger = logging.getLogger(__name__)
+
+
+class MigrationAgent:
+    """Generates equivalent idiomatic Rust code and repairs compilation errors."""
+
+    def __init__(self, llm_client: LLMClient) -> None:
+        self.llm_client = llm_client
+
+    def migrate(
+        self,
+        c_file_path: Path,
+        analysis: CAnalysisReport,
+        plan: MigrationPlan,
+        output_dir: Path,
+    ) -> tuple[GeneratedRustCode, Path]:
+        """Generate Rust code from the C source, analysis, and plan, and save to output_dir."""
+        logger.info("Generating Rust code for: %s", analysis.file)
+        source_code = c_file_path.read_text(encoding="utf-8", errors="replace")
+
+        prompt = (
+            "Generate a complete, standalone, idiomatic Rust source file (.rs) that is "
+            "behaviorally equivalent to the original C program.\n\n"
+            "Critical rules:\n"
+            "1. Do NOT blindly translate C syntax line-by-line; understand the intended behavior "
+            "and write clean, safe, idiomatic Rust.\n"
+            "2. Preserve ALL externally observable behavior: exact stdout text AND exact whitespace "
+            "(including trailing spaces in `printf(\"%d \", ...)` — never strip or alter spacing), prompts "
+            "(call `io::stdout().flush()` after `print!` before reading stdin), stderr messages, "
+            "exit codes (`std::process::exit`), and arithmetic semantics (e.g., C integer division "
+            "truncating toward zero matches Rust `i32` `/` operator, and handle division-by-zero checks).\n"
+            "3. When replicating `scanf`, NEVER call `read_line().trim().parse()` per variable (that breaks "
+            "on space-separated inputs like `10 20 30`). Instead, use a `std::collections::VecDeque<String>` "
+            "token buffer populated from `io::stdin().read_line(...)` and `split_whitespace()`:\n"
+            "```rust\n"
+            "fn next_token(buf: &mut std::collections::VecDeque<String>) -> Option<String> {\n"
+            "    while buf.is_empty() {\n"
+            "        let mut line = String::new();\n"
+            "        if std::io::stdin().read_line(&mut line).ok()? == 0 { return None; }\n"
+            "        buf.extend(line.split_whitespace().map(String::from));\n"
+            "    }\n"
+            "    buf.pop_front()\n"
+            "}\n"
+            "```\n"
+            "4. Avoid `unsafe` blocks unless strictly necessary and justified in the plan.\n"
+            "5. Output ONLY valid Rust code in the `rust_code` field (no markdown fences).\n\n"
+            f"Analysis Report:\n{analysis.model_dump_json(indent=2)}\n\n"
+            f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
+            f"Original C Source ({analysis.file}):\n```c\n{source_code}\n```"
+        )
+
+        generated = self.llm_client.generate_structured(
+            prompt=prompt,
+            response_schema=GeneratedRustCode,
+            system_instruction=(
+                "You are an expert Rust systems programmer. Produce compilable, safe, idiomatic Rust."
+            ),
+        )
+        rust_path = self._save_rust_file(c_file_path, output_dir, generated.rust_code)
+        return generated, rust_path
+
+    def fix_compilation_errors(
+        self,
+        c_file_path: Path,
+        rust_path: Path,
+        compilation_result: CompilationResult,
+        plan: MigrationPlan,
+    ) -> GeneratedRustCode:
+        """Repair Rust code based on rustc diagnostics and overwrite the generated .rs file."""
+        logger.info(
+            "Requesting Rust fix for %s (attempt %d)",
+            rust_path.name,
+            compilation_result.attempt,
+        )
+        current_rust = rust_path.read_text(encoding="utf-8", errors="replace")
+        c_source = c_file_path.read_text(encoding="utf-8", errors="replace")
+
+        prompt = (
+            "The generated Rust code failed to compile. Fix all compiler errors while preserving "
+            "exact behavioral equivalence with the original C program.\n\n"
+            f"Compiler Errors:\n{compilation_result.model_dump_json(indent=2)}\n\n"
+            f"Current Rust Code:\n```rust\n{current_rust}\n```\n\n"
+            f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
+            f"Original C Source:\n```c\n{c_source}\n```"
+        )
+
+        fixed = self.llm_client.generate_structured(
+            prompt=prompt,
+            response_schema=GeneratedRustCode,
+            system_instruction="You are an expert Rust compiler troubleshooter.",
+        )
+        self._write_clean_code(rust_path, fixed.rust_code)
+        return fixed
+
+    def fix_behavioural_mismatches(
+        self,
+        c_file_path: Path,
+        rust_path: Path,
+        unresolved_differences: list[str],
+        plan: MigrationPlan,
+    ) -> GeneratedRustCode:
+        """Repair Rust code when differential testing finds stdout/stderr/exit-code mismatches."""
+        logger.info("Requesting behavioural fix for %s", rust_path.name)
+        current_rust = rust_path.read_text(encoding="utf-8", errors="replace")
+        c_source = c_file_path.read_text(encoding="utf-8", errors="replace")
+
+        diff_text = "\n".join(f"- {d}" for d in unresolved_differences)
+        prompt = (
+            "The generated Rust code compiled, but differential testing against the original C "
+            "program found behavioral/output mismatches. Fix the Rust code so its stdout, stderr, "
+            "and exit codes match the C program exactly.\n\n"
+            f"Observed Mismatches:\n{diff_text}\n\n"
+            f"Current Rust Code:\n```rust\n{current_rust}\n```\n\n"
+            f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
+            f"Original C Source:\n```c\n{c_source}\n```"
+        )
+
+        fixed = self.llm_client.generate_structured(
+            prompt=prompt,
+            response_schema=GeneratedRustCode,
+            system_instruction="You are an expert Rust systems programmer fixing differential test mismatches.",
+        )
+        self._write_clean_code(rust_path, fixed.rust_code)
+        return fixed
+
+    def _save_rust_file(self, c_file_path: Path, output_dir: Path, rust_code: str) -> Path:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        rust_path = output_dir / f"{c_file_path.stem}.rs"
+        self._write_clean_code(rust_path, rust_code)
+        return rust_path
+
+    @staticmethod
+    def _write_clean_code(rust_path: Path, rust_code: str) -> None:
+        cleaned = rust_code.strip()
+        if cleaned.startswith("```rust"):
+            cleaned = cleaned[len("```rust") :].strip()
+        elif cleaned.startswith("```"):
+            cleaned = cleaned[3:].strip()
+        if cleaned.endswith("```"):
+            cleaned = cleaned[:-3].strip()
+        rust_path.write_text(cleaned + "\n", encoding="utf-8")

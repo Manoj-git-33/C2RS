@@ -1,0 +1,76 @@
+"""Unit tests for LLM abstraction, PlannerAgent, and MigrationAgent."""
+
+from pathlib import Path
+from typing import Optional, Type, TypeVar
+
+from pydantic import BaseModel
+
+from agents.migration import MigrationAgent
+from agents.planner import PlannerAgent
+from core.clang_parser import ClangParser
+from core.llm_client import LLMClient
+from core.providers.base_provider import LLMProvider, LLMResponse, TokenUsage
+from models.migration_models import GeneratedRustCode, MigrationPlan
+
+T = TypeVar("T", bound=BaseModel)
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class MockProvider(LLMProvider):
+    """Deterministic mock LLM provider for offline unit tests."""
+
+    def generate(
+        self,
+        prompt: str,
+        response_schema: Optional[Type[T]] = None,
+        system_instruction: Optional[str] = None,
+        temperature: float = 0.1,
+    ) -> LLMResponse:
+        if response_schema is MigrationPlan:
+            plan = MigrationPlan(
+                migration_strategy="Idiomatic Rust",
+                type_mappings={"int": "i32"},
+                function_mappings={"main": "main"},
+                memory_strategy="Stack allocation",
+                unsafe_required=False,
+            )
+            return LLMResponse(
+                text=plan.model_dump_json(),
+                parsed=plan,
+                model="mock",
+                usage=TokenUsage(prompt_tokens=10, completion_tokens=20, total_tokens=30),
+            )
+        if response_schema is GeneratedRustCode:
+            code = GeneratedRustCode(
+                rust_code='```rust\nfn main() {\n    println!("ok");\n}\n```',
+                explanation="Basic main",
+                unsafe_used=False,
+            )
+            return LLMResponse(
+                text=code.model_dump_json(),
+                parsed=code,
+                model="mock",
+                usage=TokenUsage(prompt_tokens=15, completion_tokens=25, total_tokens=40),
+            )
+        return LLMResponse(text="ok", model="mock")
+
+
+def test_planner_and_migrator_with_mock_llm(tmp_path: Path) -> None:
+    llm = LLMClient(provider=MockProvider())
+    c_file = BASE_DIR / "examples" / "basic" / "calculator.c"
+    analysis = ClangParser().parse_file(c_file)
+
+    planner = PlannerAgent(llm_client=llm)
+    plan = planner.plan(c_file, analysis)
+    assert plan.type_mappings["int"] == "i32"
+    assert plan.unsafe_required is False
+
+    migrator = MigrationAgent(llm_client=llm)
+    generated, rust_path = migrator.migrate(c_file, analysis, plan, output_dir=tmp_path)
+
+    assert rust_path.name == "calculator.rs"
+    assert rust_path.exists()
+    content = rust_path.read_text(encoding="utf-8")
+    assert "```" not in content
+    assert "fn main()" in content
+    assert llm.total_usage.total_tokens == 70

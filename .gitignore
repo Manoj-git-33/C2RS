@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Migration runtime directories (keep .gitkeep)
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+workspace/*
+!workspace/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

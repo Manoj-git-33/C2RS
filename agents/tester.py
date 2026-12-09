@@ -1,0 +1,270 @@
+"""Automated Testing Agent (Agent 6): Differential testing of C vs. Rust binaries."""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+from pathlib import Path
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+from core.execution_manager import ExecutionManager
+from core.llm_client import LLMClient
+from models.analysis_models import CAnalysisReport
+from models.test_models import (
+    ExecutionOutcome,
+    TestCase,
+    TestCaseResult,
+    TestSuiteResult,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class GeneratedTestCases(BaseModel):
+    """LLM-generated deterministic test cases for a C program."""
+
+    test_cases: list[TestCase] = Field(default_factory=list)
+
+
+class TesterAgent:
+    """Compiles the original C program with GCC and runs differential tests against Rust."""
+
+    def __init__(
+        self,
+        execution_manager: ExecutionManager,
+        llm_client: Optional[LLMClient] = None,
+        gcc_path: str = "gcc",
+    ) -> None:
+        self.execution_manager = execution_manager
+        self.llm_client = llm_client
+        self.gcc_path = gcc_path
+
+    def compile_c(self, c_source_path: Path, workdir: Path) -> tuple[Optional[Path], Optional[str]]:
+        """Compile the original C program using GCC inside workdir."""
+        local_c = workdir / c_source_path.name
+        shutil.copy2(c_source_path, local_c)
+
+        ext = ".exe" if os.name == "nt" else ""
+        c_binary = workdir / f"{c_source_path.stem}_c{ext}"
+
+        cmd = [self.gcc_path, str(local_c), "-o", str(c_binary)]
+        outcome = self.execution_manager.run_command(cmd=cmd, cwd=workdir, timeout_seconds=30)
+
+        if outcome.executed and outcome.exit_code == 0 and c_binary.exists():
+            return c_binary, None
+
+        err = outcome.error_message or outcome.stderr or "GCC compilation failed"
+        return None, err.strip()
+
+    def generate_test_cases(
+        self,
+        c_source_path: Path,
+        analysis: CAnalysisReport,
+    ) -> list[TestCase]:
+        """Generate deterministic test cases covering normal, boundary, zero, negative, invalid, empty."""
+        unchecked_scanf = self._has_unchecked_scanf(c_source_path)
+        if self.llm_client is not None:
+            source_code = c_source_path.read_text(encoding="utf-8", errors="replace")
+            if unchecked_scanf:
+                input_guidance = (
+                    "NOTE: This C program uses `scanf` without checking its return value. "
+                    "Empty or non-numeric stdin triggers C Undefined Behavior (uninitialized stack reads) "
+                    "that safe Rust intentionally prevents. Therefore, generate 5-6 deterministic "
+                    "valid-format test cases covering: normal positive values, zero values, "
+                    "zero divisor/boundary values, negative values, and mixed signs. "
+                    "Do NOT include empty or malformed non-numeric inputs."
+                )
+            else:
+                input_guidance = (
+                    "Include: normal input, boundary values, zero values, negative values (if applicable), "
+                    "invalid input, and empty input."
+                )
+
+            prompt = (
+                "Generate deterministic differential test cases for this C program.\n"
+                f"{input_guidance}\n"
+                "Format `stdin_data` with explicit newlines matching what `scanf`/`fgets` expects.\n"
+                "IMPORTANT: If a test case specifies a count `n` (e.g., array length), you MUST provide "
+                "all `n` elements in `stdin_data`. For `boundary_max_size`, NEVER send `\"100\\n\"` without "
+                "100 numbers — instead either include all 100 space-separated numbers or test `n = 101` for "
+                "the upper-bound rejection check.\n\n"
+                f"Analysis:\n{analysis.model_dump_json(indent=2)}\n\n"
+                f"C Source:\n```c\n{source_code}\n```"
+            )
+            try:
+                generated = self.llm_client.generate_structured(
+                    prompt=prompt,
+                    response_schema=GeneratedTestCases,
+                    system_instruction="You are a QA engineer designing deterministic differential tests.",
+                )
+                if generated.test_cases:
+                    return generated.test_cases
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("LLM test case generation failed, using fallback fixtures: %s", exc)
+
+        return self._default_test_cases(analysis, unchecked_scanf=unchecked_scanf)
+
+    def run_differential_tests(
+        self,
+        c_source_path: Path,
+        rust_binary_path: Optional[Path],
+        workdir: Path,
+        analysis: CAnalysisReport,
+        test_cases: Optional[list[TestCase]] = None,
+    ) -> TestSuiteResult:
+        """Compile C, run both binaries on identical inputs, and compare behavior."""
+        c_binary, c_err = self.compile_c(c_source_path, workdir)
+        rust_compiled = rust_binary_path is not None and rust_binary_path.exists()
+
+        limitations: list[str] = []
+        if analysis.has_nondeterminism:
+            limitations.append(
+                "Original C program uses nondeterministic functions (e.g., rand/time); "
+                "exact stdout comparison may show expected differences."
+            )
+        if self._has_unchecked_scanf(c_source_path):
+            limitations.append(
+                "Original C program uses unchecked scanf(); malformed or empty stdin causes "
+                "C Undefined Behavior (uninitialized memory reads) and is excluded from equivalence checks."
+            )
+
+        if c_binary is None:
+            limitations.append(f"Original C compilation failed: {c_err}")
+            return TestSuiteResult(
+                c_compiled=False,
+                c_compile_error=c_err,
+                rust_compiled=rust_compiled,
+                nondeterministic_detected=analysis.has_nondeterminism,
+                testing_limitations=limitations,
+            )
+
+        if not rust_compiled or rust_binary_path is None:
+            limitations.append("Rust binary is unavailable because Rust compilation did not succeed.")
+            return TestSuiteResult(
+                c_compiled=True,
+                rust_compiled=False,
+                nondeterministic_detected=analysis.has_nondeterminism,
+                testing_limitations=limitations,
+            )
+
+        cases = test_cases or self.generate_test_cases(c_source_path, analysis)
+        results: list[TestCaseResult] = []
+        passed = 0
+        failed = 0
+
+        for tc in cases:
+            c_out = self.execution_manager.run_command(
+                cmd=[str(c_binary), *tc.args],
+                cwd=workdir,
+                stdin_data=tc.stdin_data,
+            )
+            r_out = self.execution_manager.run_command(
+                cmd=[str(rust_binary_path), *tc.args],
+                cwd=workdir,
+                stdin_data=tc.stdin_data,
+            )
+            tc_result = self._compare_outcomes(tc, c_out, r_out)
+            results.append(tc_result)
+            if tc_result.behaviourally_equivalent:
+                passed += 1
+            else:
+                failed += 1
+
+        return TestSuiteResult(
+            c_compiled=True,
+            rust_compiled=True,
+            total_tests=len(results),
+            passed_tests=passed,
+            failed_tests=failed,
+            nondeterministic_detected=analysis.has_nondeterminism,
+            testing_limitations=limitations,
+            results=results,
+        )
+
+    @staticmethod
+    def _compare_outcomes(
+        tc: TestCase,
+        c_out: ExecutionOutcome,
+        r_out: ExecutionOutcome,
+    ) -> TestCaseResult:
+        differences: list[str] = []
+        exec_ok = c_out.executed and r_out.executed and not c_out.timed_out and not r_out.timed_out
+
+        if not c_out.executed:
+            differences.append(f"C execution failed: {c_out.error_message}")
+        if not r_out.executed:
+            differences.append(f"Rust execution failed: {r_out.error_message}")
+
+        c_stdout = c_out.stdout.replace("\r\n", "\n")
+        r_stdout = r_out.stdout.replace("\r\n", "\n")
+        output_eq = c_stdout == r_stdout
+        if not output_eq:
+            differences.append(f"stdout mismatch: C={c_stdout!r} vs Rust={r_stdout!r}")
+
+        c_stderr = c_out.stderr.replace("\r\n", "\n")
+        r_stderr = r_out.stderr.replace("\r\n", "\n")
+        stderr_eq = c_stderr == r_stderr
+        if not stderr_eq:
+            differences.append(f"stderr mismatch: C={c_stderr!r} vs Rust={r_stderr!r}")
+
+        exit_eq = c_out.exit_code == r_out.exit_code
+        if not exit_eq:
+            differences.append(f"exit_code mismatch: C={c_out.exit_code} vs Rust={r_out.exit_code}")
+
+        behavioural_eq = exec_ok and output_eq and stderr_eq and exit_eq
+        return TestCaseResult(
+            test_case=tc,
+            c_outcome=c_out,
+            rust_outcome=r_out,
+            execution_success=exec_ok,
+            output_equivalent=output_eq,
+            exit_code_equivalent=exit_eq,
+            behaviourally_equivalent=behavioural_eq,
+            differences=differences,
+        )
+
+    @staticmethod
+    def _has_unchecked_scanf(c_source_path: Path) -> bool:
+        """Detect whether a C file calls scanf without checking its return value."""
+        import re  # noqa: PLC0415
+
+        text = c_source_path.read_text(encoding="utf-8", errors="replace")
+        if "scanf" not in text:
+            return False
+        # Checked scanf typically appears inside if/while or is assigned to a variable
+        checked = re.search(r"(?:if|while|=)\s*\(?[^;]*\bscanf\s*\(", text)
+        return checked is None
+
+    @staticmethod
+    def _default_test_cases(
+        analysis: CAnalysisReport,
+        unchecked_scanf: bool = False,
+    ) -> list[TestCase]:
+        """Deterministic fallback test suite when LLM test generation is unavailable."""
+        if "scanf" in analysis.io_operations or "fgets" in analysis.io_operations:
+            if "arrays" in analysis.constructs or "dynamic_memory" in analysis.constructs:
+                cases = [
+                    TestCase(name="normal_array", category="normal", stdin_data="3\n10 20 30\n"),
+                    TestCase(name="single_zero", category="zero", stdin_data="1\n0\n"),
+                    TestCase(name="negative_elements", category="negative", stdin_data="3\n-5 0 5\n"),
+                    TestCase(name="zero_count", category="boundary", stdin_data="0\n"),
+                ]
+            else:
+                cases = [
+                    TestCase(name="normal_positive", category="normal", stdin_data="45\n5\n"),
+                    TestCase(name="zero_divisor", category="zero", stdin_data="50\n0\n"),
+                    TestCase(name="negative_value", category="negative", stdin_data="-20\n4\n"),
+                    TestCase(name="both_zero", category="boundary", stdin_data="0\n0\n"),
+                ]
+            if not unchecked_scanf:
+                cases.extend([
+                    TestCase(name="invalid_input", category="invalid", stdin_data="abc\nxyz\n"),
+                    TestCase(name="empty_input", category="empty", stdin_data=""),
+                ])
+            return cases
+        return [
+            TestCase(name="default_run", category="normal", stdin_data=""),
+        ]
