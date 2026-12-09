@@ -83,6 +83,7 @@ class CompilationResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     raw_stderr: str = ""
     attempt: int = 1
+    compile_time_seconds: Optional[float] = None
 
 
 class VerificationResult(BaseModel):

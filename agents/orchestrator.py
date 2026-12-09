@@ -45,6 +45,8 @@ class MigrationSummary:
     verification: Optional[VerificationResult] = None
     json_report_path: Optional[Path] = None
     md_report_path: Optional[Path] = None
+    c_line_count: int = 0
+    rust_line_count: int = 0
 
 
 ProgressCallback = Callable[[int, int, str], None]
@@ -236,6 +238,13 @@ class OrchestratorAgent:
             )
             self.execution_manager.cleanup_workspace(workdir)
 
+        c_lines = len(c_file_path.read_text(encoding="utf-8", errors="replace").splitlines())
+        rust_lines = 0
+        if record.rust_path and Path(record.rust_path).exists():
+            rust_lines = len(
+                Path(record.rust_path).read_text(encoding="utf-8", errors="replace").splitlines()
+            )
+
         return MigrationSummary(
             record=record,
             analysis=analysis,
@@ -246,4 +255,6 @@ class OrchestratorAgent:
             verification=verification,
             json_report_path=json_path,
             md_report_path=md_path,
+            c_line_count=c_lines,
+            rust_line_count=rust_lines,
         )

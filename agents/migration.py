@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import shutil
+import subprocess
 from pathlib import Path
 
 from core.llm_client import LLMClient
@@ -54,7 +56,9 @@ class MigrationAgent:
             "}\n"
             "```\n"
             "4. Avoid `unsafe` blocks unless strictly necessary and justified in the plan.\n"
-            "5. Output ONLY valid Rust code in the `rust_code` field (no markdown fences).\n\n"
+            "5. Format the Rust code cleanly across multiple lines with 4-space indentation "
+            "(never put the entire program on a single line). Output ONLY valid Rust code in "
+            "the `rust_code` field (no markdown fences).\n\n"
             f"Analysis Report:\n{analysis.model_dump_json(indent=2)}\n\n"
             f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
             f"Original C Source ({analysis.file}):\n```c\n{source_code}\n```"
@@ -150,3 +154,16 @@ class MigrationAgent:
         if cleaned.endswith("```"):
             cleaned = cleaned[:-3].strip()
         rust_path.write_text(cleaned + "\n", encoding="utf-8")
+        rustfmt_bin = shutil.which("rustfmt")
+        if not rustfmt_bin:
+            candidate = Path.home() / ".cargo" / "bin" / "rustfmt.exe"
+            if candidate.exists():
+                rustfmt_bin = str(candidate)
+        if rustfmt_bin:
+            subprocess.run(
+                [rustfmt_bin, "--edition", "2021", str(rust_path)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )

@@ -52,6 +52,7 @@ class TestSuiteResult(BaseModel):
 
     c_compiled: bool = False
     c_compile_error: Optional[str] = None
+    c_compile_time_seconds: Optional[float] = None
     rust_compiled: bool = False
     total_tests: int = 0
     passed_tests: int = 0

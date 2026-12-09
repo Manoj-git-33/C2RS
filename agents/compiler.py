@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -56,7 +57,9 @@ class CompilerAgent:
             str(binary_path),
         ]
 
+        t0 = time.perf_counter()
         outcome = self.execution_manager.run_command(cmd=cmd, cwd=workdir, timeout_seconds=30)
+        elapsed = round(time.perf_counter() - t0, 4)
 
         if not outcome.executed and outcome.error_message:
             return CompilationResult(
@@ -64,6 +67,7 @@ class CompilerAgent:
                 errors=[CompilerError(type="toolchain_error", message=outcome.error_message)],
                 raw_stderr=outcome.stderr,
                 attempt=attempt,
+                compile_time_seconds=elapsed,
             )
 
         errors, warnings = self._parse_rustc_json(outcome.stderr)
@@ -79,6 +83,7 @@ class CompilerAgent:
             warnings=warnings,
             raw_stderr=outcome.stderr,
             attempt=attempt,
+            compile_time_seconds=elapsed,
         )
 
     def _parse_rustc_json(self, stderr: str) -> tuple[list[CompilerError], list[str]]:

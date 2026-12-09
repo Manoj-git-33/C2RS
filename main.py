@@ -23,6 +23,15 @@ def print_progress(step: int, total: int, message: str) -> None:
     print(f"[{step}/{total}] {message}")
 
 
+def _print_io_block(label: str, text: str) -> None:
+    print(f"  {label}:")
+    if not text:
+        print("    (empty)")
+        return
+    for line in text.rstrip("\n").splitlines():
+        print(f"    {line}")
+
+
 def print_summary(summary: MigrationSummary) -> None:
     rec = summary.record
     comp_status = "SUCCESS" if summary.compilation and summary.compilation.compiled else "FAILED"
@@ -38,15 +47,28 @@ def print_summary(summary: MigrationSummary) -> None:
         else rec.state.value
     )
 
+    c_time = (
+        f"{summary.test_suite.c_compile_time_seconds:.4f}s"
+        if summary.test_suite and summary.test_suite.c_compile_time_seconds is not None
+        else "N/A"
+    )
+    rust_time = (
+        f"{summary.compilation.compile_time_seconds:.4f}s"
+        if summary.compilation and summary.compilation.compile_time_seconds is not None
+        else "N/A"
+    )
+
     print()
     print("========================================")
     print(f"MIGRATION {rec.state.value}")
     print("========================================")
     print()
-    print(f"Input: {rec.source_file}")
-    print(f"Output: {rec.rust_file or 'N/A'}")
+    print(f"Input: {rec.source_file} ({summary.c_line_count} lines)")
+    print(f"Output: {rec.rust_file or 'N/A'} ({summary.rust_line_count} lines)")
     print()
     print(f"Compilation: {comp_status}")
+    print(f"C Compile Time (gcc): {c_time}")
+    print(f"Rust Compile Time (rustc): {rust_time}")
     print(f"Tests: {tests_str}")
     print(f"Verification: {ver_str}")
     print()
@@ -55,6 +77,36 @@ def print_summary(summary: MigrationSummary) -> None:
     if rec.error_message:
         print(f"Error: {rec.error_message}")
     print("========================================")
+
+    if rec.rust_path and Path(rec.rust_path).exists():
+        print()
+        print(f"--- GENERATED RUST CODE ({rec.rust_file}) ---")
+        rust_code = Path(rec.rust_path).read_text(encoding="utf-8", errors="replace")
+        for idx, line in enumerate(rust_code.splitlines(), start=1):
+            print(f"{idx:4d} | {line}")
+        print("--- END OF RUST CODE ---")
+
+    if summary.test_suite and summary.test_suite.results:
+        print()
+        print("========================================")
+        print("C vs RUST I/O COMPARISON")
+        print("========================================")
+        for i, res in enumerate(summary.test_suite.results, start=1):
+            status = "PASS" if res.behaviourally_equivalent else "FAIL"
+            print()
+            print(f"[Test {i}/{len(summary.test_suite.results)}] {res.test_case.name} ({res.test_case.category}) -> {status}")
+            print("----------------------------------------")
+            _print_io_block("Input", res.test_case.stdin_data)
+            print()
+            _print_io_block(f"C output (exit={res.c_outcome.exit_code})", res.c_outcome.stdout)
+            if res.c_outcome.stderr:
+                _print_io_block("C stderr", res.c_outcome.stderr)
+            print()
+            _print_io_block(f"Rust output (exit={res.rust_outcome.exit_code})", res.rust_outcome.stdout)
+            if res.rust_outcome.stderr:
+                _print_io_block("Rust stderr", res.rust_outcome.stderr)
+            print("----------------------------------------")
+        print("========================================")
     print()
 
 

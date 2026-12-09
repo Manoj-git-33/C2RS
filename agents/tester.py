@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -42,8 +43,10 @@ class TesterAgent:
         self.llm_client = llm_client
         self.gcc_path = gcc_path
 
-    def compile_c(self, c_source_path: Path, workdir: Path) -> tuple[Optional[Path], Optional[str]]:
-        """Compile the original C program using GCC inside workdir."""
+    def compile_c(
+        self, c_source_path: Path, workdir: Path
+    ) -> tuple[Optional[Path], Optional[str], float]:
+        """Compile the original C program using GCC inside workdir and return (binary, error, seconds)."""
         local_c = workdir / c_source_path.name
         shutil.copy2(c_source_path, local_c)
 
@@ -51,13 +54,15 @@ class TesterAgent:
         c_binary = workdir / f"{c_source_path.stem}_c{ext}"
 
         cmd = [self.gcc_path, str(local_c), "-o", str(c_binary)]
+        t0 = time.perf_counter()
         outcome = self.execution_manager.run_command(cmd=cmd, cwd=workdir, timeout_seconds=30)
+        elapsed = round(time.perf_counter() - t0, 4)
 
         if outcome.executed and outcome.exit_code == 0 and c_binary.exists():
-            return c_binary, None
+            return c_binary, None, elapsed
 
         err = outcome.error_message or outcome.stderr or "GCC compilation failed"
-        return None, err.strip()
+        return None, err.strip(), elapsed
 
     def generate_test_cases(
         self,
@@ -116,7 +121,7 @@ class TesterAgent:
         test_cases: Optional[list[TestCase]] = None,
     ) -> TestSuiteResult:
         """Compile C, run both binaries on identical inputs, and compare behavior."""
-        c_binary, c_err = self.compile_c(c_source_path, workdir)
+        c_binary, c_err, c_compile_time = self.compile_c(c_source_path, workdir)
         rust_compiled = rust_binary_path is not None and rust_binary_path.exists()
 
         limitations: list[str] = []
@@ -136,6 +141,7 @@ class TesterAgent:
             return TestSuiteResult(
                 c_compiled=False,
                 c_compile_error=c_err,
+                c_compile_time_seconds=c_compile_time,
                 rust_compiled=rust_compiled,
                 nondeterministic_detected=analysis.has_nondeterminism,
                 testing_limitations=limitations,
@@ -145,6 +151,7 @@ class TesterAgent:
             limitations.append("Rust binary is unavailable because Rust compilation did not succeed.")
             return TestSuiteResult(
                 c_compiled=True,
+                c_compile_time_seconds=c_compile_time,
                 rust_compiled=False,
                 nondeterministic_detected=analysis.has_nondeterminism,
                 testing_limitations=limitations,
@@ -175,6 +182,7 @@ class TesterAgent:
 
         return TestSuiteResult(
             c_compiled=True,
+            c_compile_time_seconds=c_compile_time,
             rust_compiled=True,
             total_tests=len(results),
             passed_tests=passed,
