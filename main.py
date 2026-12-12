@@ -69,6 +69,18 @@ def print_summary(summary: MigrationSummary) -> None:
     print(f"Compilation: {comp_status}")
     print(f"C Compile Time (gcc): {c_time}")
     print(f"Rust Compile Time (rustc): {rust_time}")
+    if summary.c2rust_result is not None:
+        if summary.c2rust_result.success:
+            final_unsafe = (
+                summary.verification.unsafe_rust_used if summary.verification else False
+            )
+            print(
+                f"C2Rust Baseline: USED ({summary.c2rust_result.elapsed_seconds:.4f}s, "
+                f"{summary.c2rust_result.unsafe_count} unsafe -> "
+                f"{'unsafe remains' if final_unsafe else '0 unsafe (lifted to safe Rust)'})"
+            )
+        else:
+            print(f"C2Rust Baseline: SKIPPED ({summary.c2rust_result.error_message})")
     print(f"Tests: {tests_str}")
     print(f"Verification: {ver_str}")
     print()

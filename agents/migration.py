@@ -6,6 +6,7 @@ import logging
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 from core.llm_client import LLMClient
 from models.analysis_models import CAnalysisReport
@@ -26,10 +27,20 @@ class MigrationAgent:
         analysis: CAnalysisReport,
         plan: MigrationPlan,
         output_dir: Path,
+        c2rust_baseline: Optional[str] = None,
     ) -> tuple[GeneratedRustCode, Path]:
-        """Generate Rust code from the C source, analysis, and plan, and save to output_dir."""
+        """Generate Rust code from the C source, analysis, plan, and optional C2Rust baseline."""
         logger.info("Generating Rust code for: %s", analysis.file)
         source_code = c_file_path.read_text(encoding="utf-8", errors="replace")
+
+        baseline_section = ""
+        if c2rust_baseline:
+            baseline_section = (
+                "\n\nDeterministic C2Rust Baseline (for semantic reference only — DO NOT keep "
+                "`#![feature(...)]`, `extern \"C\"`, raw pointers, or `unsafe` blocks; lift them "
+                "into safe, idiomatic standard-library Rust):\n"
+                f"```rust\n{c2rust_baseline}\n```\n"
+            )
 
         prompt = (
             "Generate a complete, standalone, idiomatic Rust source file (.rs) that is "
@@ -62,6 +73,7 @@ class MigrationAgent:
             f"Analysis Report:\n{analysis.model_dump_json(indent=2)}\n\n"
             f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
             f"Original C Source ({analysis.file}):\n```c\n{source_code}\n```"
+            f"{baseline_section}"
         )
 
         generated = self.llm_client.generate_structured(

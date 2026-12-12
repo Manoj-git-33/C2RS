@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     cargo_path: str = Field(default="cargo")
     clang_path: str = Field(default="clang")
 
+    # Hybrid C2Rust baseline integration
+    enable_c2rust_baseline: bool = Field(default=True)
+    c2rust_path: str = Field(
+        default=r"C:\Users\manoj\OneDrive\Documents\c2rust-master\target\release\c2rust"
+    )
+    use_wsl_for_c2rust: bool = Field(default=True)
+
     # Logging
     log_level: str = Field(default="INFO")
 

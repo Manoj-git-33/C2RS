@@ -14,6 +14,7 @@ from agents.planner import PlannerAgent
 from agents.tester import TesterAgent
 from agents.verifier import VerifierAgent
 from config.settings import Settings
+from core.c2rust_transpiler import C2RustResult, C2RustTranspiler
 from core.execution_manager import ExecutionManager
 from core.llm_client import LLMClient
 from core.state_manager import StateManager
@@ -47,6 +48,7 @@ class MigrationSummary:
     md_report_path: Optional[Path] = None
     c_line_count: int = 0
     rust_line_count: int = 0
+    c2rust_result: Optional[C2RustResult] = None
 
 
 ProgressCallback = Callable[[int, int, str], None]
@@ -86,6 +88,14 @@ class OrchestratorAgent:
             gcc_path=settings.gcc_path,
         )
         self.verifier = VerifierAgent()
+        self.c2rust = (
+            C2RustTranspiler(
+                c2rust_path=settings.c2rust_path,
+                use_wsl=settings.use_wsl_for_c2rust,
+            )
+            if settings.enable_c2rust_baseline
+            else None
+        )
 
     def _emit(self, step: int, total: int, message: str) -> None:
         if self.progress_callback:
@@ -102,8 +112,17 @@ class OrchestratorAgent:
         compilation: Optional[CompilationResult] = None
         test_suite: Optional[TestSuiteResult] = None
         verification: Optional[VerificationResult] = None
+        c2rust_result: Optional[C2RustResult] = None
 
         try:
+            # Stage 0 (Optional Hybrid): Deterministic C2Rust baseline transpilation
+            c2rust_baseline_code: Optional[str] = None
+            if self.c2rust is not None:
+                self._emit(0, 7, "Running C2Rust baseline transpiler...")
+                c2rust_result = self.c2rust.transpile(c_file_path, workdir=workdir)
+                if c2rust_result.success and c2rust_result.rust_code:
+                    c2rust_baseline_code = c2rust_result.rust_code
+
             # Stage 1: Analyze C source
             self._emit(1, 7, "Analysing C source...")
             self.state_manager.transition(record, MigrationState.ANALYZING)
@@ -115,7 +134,7 @@ class OrchestratorAgent:
             # Stage 2: Plan migration
             self._emit(2, 7, "Preparing migration plan...")
             self.state_manager.transition(record, MigrationState.PLANNING)
-            plan = self.planner.plan(c_file_path, analysis)
+            plan = self.planner.plan(c_file_path, analysis, c2rust_baseline=c2rust_baseline_code)
 
             # Stage 3: Generate Rust code
             self._emit(3, 7, "Generating Rust code...")
@@ -125,6 +144,7 @@ class OrchestratorAgent:
                 analysis=analysis,
                 plan=plan,
                 output_dir=self.settings.output_dir,
+                c2rust_baseline=c2rust_baseline_code,
             )
             record.rust_file = rust_path.name
             record.rust_path = str(rust_path.resolve())
@@ -257,4 +277,5 @@ class OrchestratorAgent:
             md_report_path=md_path,
             c_line_count=c_lines,
             rust_line_count=rust_lines,
+            c2rust_result=c2rust_result,
         )

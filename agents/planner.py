@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Optional
 
 from core.llm_client import LLMClient
 from models.analysis_models import CAnalysisReport
@@ -18,10 +19,23 @@ class PlannerAgent:
     def __init__(self, llm_client: LLMClient) -> None:
         self.llm_client = llm_client
 
-    def plan(self, c_file_path: Path, analysis: CAnalysisReport) -> MigrationPlan:
-        """Produce a structured MigrationPlan from the C source and analysis report."""
+    def plan(
+        self,
+        c_file_path: Path,
+        analysis: CAnalysisReport,
+        c2rust_baseline: Optional[str] = None,
+    ) -> MigrationPlan:
+        """Produce a structured MigrationPlan from the C source, analysis, and optional C2Rust baseline."""
         logger.info("Creating migration plan for: %s", analysis.file)
         source_code = c_file_path.read_text(encoding="utf-8", errors="replace")
+
+        baseline_section = ""
+        if c2rust_baseline:
+            baseline_section = (
+                "\n\nDeterministic C2Rust Baseline (unsafe reference — plan how to lift raw pointers, "
+                "`extern \"C\"` calls, and `unsafe` blocks into safe, idiomatic Rust):\n"
+                f"```rust\n{c2rust_baseline}\n```"
+            )
 
         prompt = (
             "You are a C-to-Rust migration architect. Create a detailed, structured migration plan "
@@ -37,6 +51,7 @@ class PlannerAgent:
             "- Identify any semantic differences or unsafe requirements.\n\n"
             f"C Analysis Report:\n{analysis.model_dump_json(indent=2)}\n\n"
             f"Original C Source ({analysis.file}):\n```c\n{source_code}\n```"
+            f"{baseline_section}"
         )
 
         return self.llm_client.generate_structured(
