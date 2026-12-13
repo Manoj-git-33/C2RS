@@ -10,7 +10,12 @@ from typing import Optional
 
 from core.llm_client import LLMClient
 from models.analysis_models import CAnalysisReport
-from models.migration_models import CompilationResult, GeneratedRustCode, MigrationPlan
+from models.migration_models import (
+    CompilationResult,
+    GeneratedRustCode,
+    MigrationPlan,
+    RepairHistoryEntry,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +71,10 @@ class MigrationAgent:
             "    buf.pop_front()\n"
             "}\n"
             "```\n"
-            "4. Avoid `unsafe` blocks unless strictly necessary and justified in the plan.\n"
+            "4. Follow `plan.decision_table` and `plan.ub_safety_plan` strictly for all type, array, string (`char *`), pointer, "
+            "and `malloc`/`free` representations. If `plan.ub_safety_plan` flags out-of-bounds `array_access`, use `.get()`/`.get_mut()`; "
+            "if it flags `integer_overflow`, use `checked_*`/`wrapping_*`; if it flags `division`, guard against zero. "
+            "Avoid `unsafe` blocks unless strictly necessary and justified in the plan.\n"
             "5. Format the Rust code cleanly across multiple lines with 4-space indentation "
             "(never put the entire program on a single line). Output ONLY valid Rust code in "
             "the `rust_code` field (no markdown fences).\n\n"
@@ -92,6 +100,7 @@ class MigrationAgent:
         rust_path: Path,
         compilation_result: CompilationResult,
         plan: MigrationPlan,
+        repair_history: Optional[list[RepairHistoryEntry]] = None,
     ) -> GeneratedRustCode:
         """Repair Rust code based on rustc diagnostics and overwrite the generated .rs file."""
         logger.info(
@@ -101,11 +110,13 @@ class MigrationAgent:
         )
         current_rust = rust_path.read_text(encoding="utf-8", errors="replace")
         c_source = c_file_path.read_text(encoding="utf-8", errors="replace")
+        history_text = self._format_repair_history(repair_history)
 
         prompt = (
             "The generated Rust code failed to compile. Fix all compiler errors while preserving "
             "exact behavioral equivalence with the original C program.\n\n"
             f"Compiler Errors:\n{compilation_result.model_dump_json(indent=2)}\n\n"
+            f"Repair History:\n{history_text}\n\n"
             f"Current Rust Code:\n```rust\n{current_rust}\n```\n\n"
             f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
             f"Original C Source:\n```c\n{c_source}\n```"
@@ -119,12 +130,47 @@ class MigrationAgent:
         self._write_clean_code(rust_path, fixed.rust_code)
         return fixed
 
+    def fix_validation_issues(
+        self,
+        c_file_path: Path,
+        rust_path: Path,
+        issues_summary: list[str],
+        plan: MigrationPlan,
+        repair_history: Optional[list[RepairHistoryEntry]] = None,
+    ) -> GeneratedRustCode:
+        """Repair generated Rust code to align with the PlannerAgent's MigrationPlan."""
+        logger.info("Requesting plan-validation fix for %s", rust_path.name)
+        current_rust = rust_path.read_text(encoding="utf-8", errors="replace")
+        c_source = c_file_path.read_text(encoding="utf-8", errors="replace")
+        issues_text = "\n".join(f"- {item}" for item in issues_summary)
+        history_text = self._format_repair_history(repair_history)
+
+        prompt = (
+            "The generated Rust code does not follow the Migration Plan / Decision Table. "
+            "Update the Rust code so it satisfies every planned decision while preserving exact C behavior.\n\n"
+            f"Validation Issues:\n{issues_text}\n\n"
+            f"Repair History:\n{history_text}\n\n"
+            f"Current Rust Code:\n```rust\n{current_rust}\n```\n\n"
+            f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
+            f"Original C Source:\n```c\n{c_source}\n```"
+        )
+
+        fixed = self.llm_client.generate_structured(
+            prompt=prompt,
+            response_schema=GeneratedRustCode,
+            system_instruction="You are an expert Rust systems programmer enforcing architectural migration plans.",
+        )
+        self._write_clean_code(rust_path, fixed.rust_code)
+        return fixed
+
     def fix_behavioural_mismatches(
         self,
         c_file_path: Path,
         rust_path: Path,
         unresolved_differences: list[str],
         plan: MigrationPlan,
+        passing_test_cases: Optional[list[str]] = None,
+        repair_history: Optional[list[RepairHistoryEntry]] = None,
     ) -> GeneratedRustCode:
         """Repair Rust code when differential testing finds stdout/stderr/exit-code mismatches."""
         logger.info("Requesting behavioural fix for %s", rust_path.name)
@@ -132,11 +178,15 @@ class MigrationAgent:
         c_source = c_file_path.read_text(encoding="utf-8", errors="replace")
 
         diff_text = "\n".join(f"- {d}" for d in unresolved_differences)
+        passing_text = "\n".join(f"- {p}" for p in (passing_test_cases or [])) or "- None"
+        history_text = self._format_repair_history(repair_history)
         prompt = (
             "The generated Rust code compiled, but differential testing against the original C "
             "program found behavioral/output mismatches. Fix the Rust code so its stdout, stderr, "
-            "and exit codes match the C program exactly.\n\n"
+            "and exit codes match the C program exactly WITHOUT breaking any previously passing tests.\n\n"
             f"Observed Mismatches:\n{diff_text}\n\n"
+            f"Previously Passing Tests (must continue to pass):\n{passing_text}\n\n"
+            f"Repair History:\n{history_text}\n\n"
             f"Current Rust Code:\n```rust\n{current_rust}\n```\n\n"
             f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"
             f"Original C Source:\n```c\n{c_source}\n```"
@@ -149,6 +199,15 @@ class MigrationAgent:
         )
         self._write_clean_code(rust_path, fixed.rust_code)
         return fixed
+
+    @staticmethod
+    def _format_repair_history(repair_history: Optional[list[RepairHistoryEntry]]) -> str:
+        if not repair_history:
+            return "- Initial attempt"
+        return "\n".join(
+            f"- [{entry.stage} attempt {entry.attempt}] {entry.outcome}: {entry.summary}"
+            for entry in repair_history
+        )
 
     def _save_rust_file(self, c_file_path: Path, output_dir: Path, rust_code: str) -> Path:
         output_dir.mkdir(parents=True, exist_ok=True)

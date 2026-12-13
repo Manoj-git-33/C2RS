@@ -21,6 +21,7 @@ class SemanticAnalysisSupplement(BaseModel):
     program_summary: str
     error_handling_patterns: list[str] = Field(default_factory=list)
     additional_migration_risks: list[str] = Field(default_factory=list)
+    memory_safety_risks: list[str] = Field(default_factory=list)
     unsupported_constructs: list[str] = Field(default_factory=list)
 
 
@@ -64,6 +65,9 @@ class AnalyzerAgent:
                 for risk in supplement.additional_migration_risks:
                     if risk not in report.migration_risks:
                         report.migration_risks.append(risk)
+                for mrisk in supplement.memory_safety_risks:
+                    if mrisk not in report.memory_profile.memory_safety_risks:
+                        report.memory_profile.memory_safety_risks.append(mrisk)
                 for unsup in supplement.unsupported_constructs:
                     if unsup not in report.unsupported_constructs:
                         report.unsupported_constructs.append(unsup)

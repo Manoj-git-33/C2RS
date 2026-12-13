@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -35,6 +35,49 @@ class VerificationStatus(str, Enum):
     NEEDS_MANUAL_REVIEW = "NEEDS_MANUAL_REVIEW"
 
 
+class VerificationLevel(str, Enum):
+    """Graduated 4-tier verification level."""
+
+    COMPILED = "COMPILED"
+    BEHAVIOURALLY_VERIFIED = "BEHAVIOURALLY_VERIFIED"
+    SAFETY_REVIEWED = "SAFETY_REVIEWED"
+    FULLY_VERIFIED = "FULLY_VERIFIED"
+
+
+class VerificationChecklist(BaseModel):
+    """Individual pass/warn/fail/partial/not-run verification checks."""
+
+    compilation: Literal["PASS", "FAIL", "NOT_RUN"] = "NOT_RUN"
+    differential_testing: Literal["PASS", "FAIL", "NOT_RUN"] = "NOT_RUN"
+    memory_safety_analysis: Literal["PASS", "WARN", "FAIL", "NOT_RUN"] = "NOT_RUN"
+    unsafe_code_review: Literal["PASS", "WARN", "FAIL", "NOT_RUN"] = "NOT_RUN"
+    edge_case_testing: Literal["PASS", "PARTIAL", "FAIL", "NOT_RUN"] = "NOT_RUN"
+
+
+class MigrationDecision(BaseModel):
+    """Structured per-construct C-to-Rust representation and ownership decision."""
+
+    c_construct: str
+    planned_rust_representation: str
+    ownership_mode: Literal[
+        "copy", "owned", "borrowed", "mutable_borrow", "raw_pointer", "drop"
+    ] = "copy"
+    nullable: bool = False
+    mutable: bool = False
+    reason: str = ""
+
+
+class UBSafetyDecision(BaseModel):
+    """Maps a detected C UB finding to a required Rust safety strategy."""
+
+    ub_category: str
+    severity: Literal["high", "medium", "low"] = "medium"
+    line: Optional[int] = None
+    rust_strategy: str
+    required_pattern_hint: str = ""
+    behavioural_difference_note: str = ""
+
+
 class MigrationPlan(BaseModel):
     """Structured migration plan produced by the Migration Planning Agent."""
 
@@ -42,6 +85,9 @@ class MigrationPlan(BaseModel):
     type_mappings: dict[str, str] = Field(default_factory=dict)
     function_mappings: dict[str, str] = Field(default_factory=dict)
     struct_mappings: dict[str, str] = Field(default_factory=dict)
+    decision_table: list[MigrationDecision] = Field(default_factory=list)
+    ub_risk_level: Literal["low", "medium", "high"] = "low"
+    ub_safety_plan: list[UBSafetyDecision] = Field(default_factory=list)
     ownership_patterns: list[str] = Field(default_factory=list)
     pointer_conversions: list[str] = Field(default_factory=list)
     memory_strategy: str = "Stack allocation"
@@ -90,6 +136,8 @@ class VerificationResult(BaseModel):
     """Final assessment produced by the Verification Agent."""
 
     status: VerificationStatus
+    verification_level: Optional[VerificationLevel] = None
+    checklist: VerificationChecklist = Field(default_factory=VerificationChecklist)
     summary: str
     unresolved_differences: list[str] = Field(default_factory=list)
     memory_safety_notes: list[str] = Field(default_factory=list)
@@ -97,7 +145,18 @@ class VerificationResult(BaseModel):
     unsafe_rust_used: bool = False
     manual_review_required: bool = False
     manual_review_reasons: list[str] = Field(default_factory=list)
+    resolved_ub_findings: list[str] = Field(default_factory=list)
+    unresolved_ub_findings: list[str] = Field(default_factory=list)
     formal_equivalence_claimed: bool = False
+
+
+class RepairHistoryEntry(BaseModel):
+    """Single step in the validation/compilation/behavioural repair timeline."""
+
+    stage: Literal["validation", "compilation", "behaviour"]
+    attempt: int
+    outcome: Literal["SUCCESS", "FAILED"]
+    summary: str = ""
 
 
 class MigrationRecord(BaseModel):
@@ -111,5 +170,6 @@ class MigrationRecord(BaseModel):
     started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: Optional[datetime] = None
     compile_attempts: int = 0
+    repair_history: list[RepairHistoryEntry] = Field(default_factory=list)
     error_message: Optional[str] = None
     verification_status: Optional[VerificationStatus] = None

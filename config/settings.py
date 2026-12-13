@@ -49,7 +49,9 @@ class Settings(BaseSettings):
     cargo_path: str = Field(default="cargo")
     clang_path: str = Field(default="clang")
 
-    # Hybrid C2Rust baseline integration
+    # Hybrid C2Rust / Native libclang baseline integration
+    # baseline_engine: "native" (default, 100% Windows), "auto" (c2rust then native), "c2rust", or "none"
+    baseline_engine: str = Field(default="native")
     enable_c2rust_baseline: bool = Field(default=True)
     c2rust_path: str = Field(
         default=r"C:\Users\manoj\OneDrive\Documents\c2rust-master\target\release\c2rust"

@@ -17,6 +17,8 @@ from config.settings import Settings
 from core.c2rust_transpiler import C2RustResult, C2RustTranspiler
 from core.execution_manager import ExecutionManager
 from core.llm_client import LLMClient
+from core.migration_validator import MigrationValidator
+from core.native_transpiler import NativeClangTranspiler
 from core.state_manager import StateManager
 from models.analysis_models import CAnalysisReport
 from models.migration_models import (
@@ -25,6 +27,7 @@ from models.migration_models import (
     MigrationPlan,
     MigrationRecord,
     MigrationState,
+    RepairHistoryEntry,
     VerificationResult,
     VerificationStatus,
 )
@@ -49,6 +52,8 @@ class MigrationSummary:
     c_line_count: int = 0
     rust_line_count: int = 0
     c2rust_result: Optional[C2RustResult] = None
+    baseline_engine_used: Optional[str] = None
+    validation_passed: bool = True
 
 
 ProgressCallback = Callable[[int, int, str], None]
@@ -88,12 +93,18 @@ class OrchestratorAgent:
             gcc_path=settings.gcc_path,
         )
         self.verifier = VerifierAgent()
+        engine = settings.baseline_engine.strip().lower()
         self.c2rust = (
             C2RustTranspiler(
                 c2rust_path=settings.c2rust_path,
                 use_wsl=settings.use_wsl_for_c2rust,
             )
-            if settings.enable_c2rust_baseline
+            if settings.enable_c2rust_baseline and engine in ("auto", "c2rust")
+            else None
+        )
+        self.native_transpiler = (
+            NativeClangTranspiler()
+            if engine in ("auto", "native")
             else None
         )
 
@@ -113,15 +124,25 @@ class OrchestratorAgent:
         test_suite: Optional[TestSuiteResult] = None
         verification: Optional[VerificationResult] = None
         c2rust_result: Optional[C2RustResult] = None
+        baseline_engine_used: Optional[str] = None
+        validation_passed = True
 
         try:
-            # Stage 0 (Optional Hybrid): Deterministic C2Rust baseline transpilation
+            # Stage 0 (Optional Hybrid): C2Rust via WSL, or Native Windows libclang transpiler
             c2rust_baseline_code: Optional[str] = None
             if self.c2rust is not None:
                 self._emit(0, 7, "Running C2Rust baseline transpiler...")
                 c2rust_result = self.c2rust.transpile(c_file_path, workdir=workdir)
                 if c2rust_result.success and c2rust_result.rust_code:
                     c2rust_baseline_code = c2rust_result.rust_code
+                    baseline_engine_used = "c2rust"
+
+            if c2rust_baseline_code is None and self.native_transpiler is not None:
+                self._emit(0, 7, "Running native libclang baseline transpiler...")
+                c2rust_result = self.native_transpiler.transpile(c_file_path)
+                if c2rust_result.success and c2rust_result.rust_code:
+                    c2rust_baseline_code = c2rust_result.rust_code
+                    baseline_engine_used = "native-libclang"
 
             # Stage 1: Analyze C source
             self._emit(1, 7, "Analysing C source...")
@@ -149,6 +170,53 @@ class OrchestratorAgent:
             record.rust_file = rust_path.name
             record.rust_path = str(rust_path.resolve())
 
+            # Stage 3b: Validate generated Rust against Migration Plan / Decision Table
+            validator = MigrationValidator()
+            val_result = validator.validate(generated.rust_code, plan)
+            if val_result.passed:
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="validation",
+                        attempt=1,
+                        outcome="SUCCESS",
+                        summary="Generated Rust matches Migration Plan",
+                    )
+                )
+            else:
+                issue_msgs = [i.message for i in val_result.issues]
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="validation",
+                        attempt=1,
+                        outcome="FAILED",
+                        summary="; ".join(issue_msgs[:2]),
+                    )
+                )
+                if self.settings.max_compile_retries > 0:
+                    generated = self.migrator.fix_validation_issues(
+                        c_file_path=c_file_path,
+                        rust_path=rust_path,
+                        issues_summary=issue_msgs,
+                        plan=plan,
+                        repair_history=record.repair_history,
+                    )
+                    val_recheck = validator.validate(generated.rust_code, plan)
+                    validation_passed = val_recheck.passed
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="validation",
+                            attempt=2,
+                            outcome="SUCCESS" if val_recheck.passed else "FAILED",
+                            summary=(
+                                "Plan validation passed after repair"
+                                if val_recheck.passed
+                                else "; ".join(i.message for i in val_recheck.issues[:2])
+                            ),
+                        )
+                    )
+                else:
+                    validation_passed = False
+
             # Stage 4: Compile Rust with bounded correction retries
             self._emit(4, 7, "Compiling Rust...")
             self.state_manager.transition(record, MigrationState.COMPILING)
@@ -157,7 +225,24 @@ class OrchestratorAgent:
                 record.compile_attempts = attempt
                 compilation = self.compiler.compile(rust_path, workdir=workdir, attempt=attempt)
                 if compilation.compiled:
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="compilation",
+                            attempt=attempt,
+                            outcome="SUCCESS",
+                            summary="Compilation Successful",
+                        )
+                    )
                     break
+                err_summary = "; ".join(e.message for e in compilation.errors[:2]) or "Compilation Failed"
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="compilation",
+                        attempt=attempt,
+                        outcome="FAILED",
+                        summary=err_summary,
+                    )
+                )
                 if all(e.type in ("toolchain_error", "io_error") for e in compilation.errors):
                     logger.warning("Toolchain/IO error detected; skipping LLM code repair.")
                     break
@@ -167,6 +252,7 @@ class OrchestratorAgent:
                         rust_path=rust_path,
                         compilation_result=compilation,
                         plan=plan,
+                        repair_history=record.repair_history,
                     )
 
             # Stage 5: Automated differential testing
@@ -194,16 +280,31 @@ class OrchestratorAgent:
                 and test_suite.failed_tests > 0
                 and self.settings.max_compile_retries > 0
             ):
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="behaviour",
+                        attempt=1,
+                        outcome="FAILED",
+                        summary=f"{test_suite.passed_tests}/{test_suite.total_tests} tests passed before repair",
+                    )
+                )
                 diffs = [
                     f"[{r.test_case.name}] " + "; ".join(r.differences)
                     for r in test_suite.results
                     if not r.behaviourally_equivalent
+                ]
+                passing = [
+                    f"{r.test_case.name} (stdin={r.test_case.stdin_data!r})"
+                    for r in test_suite.results
+                    if r.behaviourally_equivalent
                 ]
                 generated = self.migrator.fix_behavioural_mismatches(
                     c_file_path=c_file_path,
                     rust_path=rust_path,
                     unresolved_differences=diffs,
                     plan=plan,
+                    passing_test_cases=passing,
+                    repair_history=record.repair_history,
                 )
                 re_comp = self.compiler.compile(
                     rust_path, workdir=workdir, attempt=record.compile_attempts + 1
@@ -218,6 +319,32 @@ class OrchestratorAgent:
                         analysis=analysis,
                         test_cases=cases,
                     )
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="behaviour",
+                            attempt=2,
+                            outcome="SUCCESS" if test_suite.failed_tests == 0 else "FAILED",
+                            summary=f"{test_suite.passed_tests}/{test_suite.total_tests} tests passed after repair",
+                        )
+                    )
+                else:
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="behaviour",
+                            attempt=2,
+                            outcome="FAILED",
+                            summary="Behavioural repair failed to recompile",
+                        )
+                    )
+            elif test_suite.c_compiled and test_suite.total_tests > 0:
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="behaviour",
+                        attempt=1,
+                        outcome="SUCCESS",
+                        summary=f"All {test_suite.passed_tests}/{test_suite.total_tests} tests passed",
+                    )
+                )
 
             # Stage 6: Verification
             self._emit(6, 7, "Verifying migration...")
@@ -278,4 +405,6 @@ class OrchestratorAgent:
             c_line_count=c_lines,
             rust_line_count=rust_lines,
             c2rust_result=c2rust_result,
+            baseline_engine_used=baseline_engine_used,
+            validation_passed=validation_passed,
         )

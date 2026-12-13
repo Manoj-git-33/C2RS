@@ -5,6 +5,7 @@ from core.clang_parser import ClangParser
 from core.execution_manager import ExecutionManager
 from core.file_manager import FileManager
 from core.llm_client import LLMClient
+from core.native_transpiler import NativeClangTranspiler
 from core.state_manager import StateManager
 
 __all__ = [
@@ -14,5 +15,6 @@ __all__ = [
     "ExecutionManager",
     "FileManager",
     "LLMClient",
+    "NativeClangTranspiler",
     "StateManager",
 ]

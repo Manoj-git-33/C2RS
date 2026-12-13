@@ -1,11 +1,17 @@
 """Unit tests for VerifierAgent across all verification outcomes."""
 
+from pathlib import Path
+
+from agents.tester import TesterAgent
 from agents.verifier import VerifierAgent
+from core.clang_parser import ClangParser
+from core.execution_manager import ExecutionManager
 from models.analysis_models import CAnalysisReport
 from models.migration_models import (
     CompilationResult,
     GeneratedRustCode,
     MigrationPlan,
+    VerificationLevel,
     VerificationStatus,
 )
 from models.test_models import (
@@ -49,7 +55,42 @@ def test_verifier_verified() -> None:
 
     res = VerifierAgent().verify(analysis, plan, generated, comp, suite)
     assert res.status == VerificationStatus.VERIFIED
+    assert res.verification_level == VerificationLevel.SAFETY_REVIEWED
+    assert res.checklist.edge_case_testing == "PARTIAL"
     assert res.formal_equivalence_claimed is False
+
+    # With 2+ tests and no limitations -> FULLY_VERIFIED
+    suite_full = TestSuiteResult(
+        c_compiled=True,
+        rust_compiled=True,
+        total_tests=2,
+        passed_tests=2,
+        failed_tests=0,
+        results=[
+            TestCaseResult(
+                test_case=tc,
+                c_outcome=out,
+                rust_outcome=out,
+                execution_success=True,
+                output_equivalent=True,
+                exit_code_equivalent=True,
+                behaviourally_equivalent=True,
+            ),
+            TestCaseResult(
+                test_case=TestCase(name="t2", category="boundary_testing", stdin_data="0\n0\n"),
+                c_outcome=out,
+                rust_outcome=out,
+                execution_success=True,
+                output_equivalent=True,
+                exit_code_equivalent=True,
+                behaviourally_equivalent=True,
+            ),
+        ],
+    )
+    res_full = VerifierAgent().verify(analysis, plan, generated, comp, suite_full)
+    assert res_full.status == VerificationStatus.VERIFIED
+    assert res_full.verification_level == VerificationLevel.FULLY_VERIFIED
+    assert res_full.checklist.edge_case_testing == "PASS"
 
 
 def test_verifier_compilation_failed() -> None:
@@ -108,3 +149,21 @@ def test_verifier_needs_manual_review_on_unsafe() -> None:
     res = VerifierAgent().verify(analysis, plan, generated, comp, suite)
     assert res.status == VerificationStatus.NEEDS_MANUAL_REVIEW
     assert res.unsafe_rust_used is True
+
+
+def test_tester_category_coverage_fallback(tmp_path: Path) -> None:
+    tester = TesterAgent(execution_manager=ExecutionManager(tmp_path), llm_client=None)
+    parser = ClangParser()
+
+    # Array / dynamic memory C file -> covers arrays, boundary_testing, arithmetic, control_flow, invalid_inputs
+    arr_c = Path(__file__).resolve().parent.parent / "examples" / "intermediate" / "array_operations.c"
+    arr_cases = tester.generate_test_cases(arr_c, parser.parse_file(arr_c))
+    arr_cats = {c.category for c in arr_cases}
+    assert {"arrays", "boundary_testing", "arithmetic", "control_flow", "invalid_inputs"}.issubset(arr_cats)
+
+    # CLI argv C file -> generates args-based cases
+    argv_c = tmp_path / "cli_prog.c"
+    argv_c.write_text("int main(int argc, char *argv[]) { return argc - 1; }\n", encoding="utf-8")
+    argv_cases = tester.generate_test_cases(argv_c, parser.parse_file(argv_c))
+    assert any(c.args for c in argv_cases)
+    assert any(c.category == "boundary_testing" for c in argv_cases)

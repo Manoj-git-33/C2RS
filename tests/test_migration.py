@@ -10,7 +10,8 @@ from agents.planner import PlannerAgent
 from core.clang_parser import ClangParser
 from core.llm_client import LLMClient
 from core.providers.base_provider import LLMProvider, LLMResponse, TokenUsage
-from models.migration_models import GeneratedRustCode, MigrationPlan
+from core.state_manager import StateManager
+from models.migration_models import GeneratedRustCode, MigrationDecision, MigrationPlan
 
 T = TypeVar("T", bound=BaseModel)
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +32,16 @@ class MockProvider(LLMProvider):
                 migration_strategy="Idiomatic Rust",
                 type_mappings={"int": "i32"},
                 function_mappings={"main": "main"},
+                decision_table=[
+                    MigrationDecision(
+                        c_construct="int a, b",
+                        planned_rust_representation="i32",
+                        ownership_mode="copy",
+                        nullable=False,
+                        mutable=False,
+                        reason="32-bit signed integer mapping",
+                    ),
+                ],
                 memory_strategy="Stack allocation",
                 unsafe_required=False,
             )
@@ -74,3 +85,12 @@ def test_planner_and_migrator_with_mock_llm(tmp_path: Path) -> None:
     assert "```" not in content
     assert "fn main()" in content
     assert llm.total_usage.total_tokens == 70
+    assert len(plan.decision_table) == 1
+    assert plan.decision_table[0].planned_rust_representation == "i32"
+
+    state_mgr = StateManager(reports_dir=tmp_path / "reports")
+    rec = state_mgr.create_record(c_file)
+    _, md_path = state_mgr.generate_reports(rec, analysis=analysis, plan=plan)
+    md_text = md_path.read_text(encoding="utf-8")
+    assert "### Migration Decision Table" in md_text
+    assert "| `int a, b` | `i32` | copy |" in md_text

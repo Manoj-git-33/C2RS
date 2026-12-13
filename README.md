@@ -49,6 +49,27 @@ python main.py --watch
 python main.py --file examples/basic/calculator.c
 ```
 
+### Multi-File C Project Migration (Cargo Crate)
+Migrate an entire folder of `.c` and `.h` files into a Cargo crate (`output/<project>/Cargo.toml` + `src/*.rs`) and run multi-file differential tests:
+```bash
+python main.py --project examples/multi_file
+```
+
+### Baseline Transpiler Modes (`.env`)
+Configure `BASELINE_ENGINE` in `.env`:
+- `native` *(default)*: Uses `NativeClangTranspiler` (`libclang`) 100% natively on Windows.
+- `auto`: Tries `c2rust` via WSL2 first, then falls back to `native`.
+- `c2rust`: Uses `c2rust` via WSL2 only.
+- `none`: Disables Stage 0 baseline transpilation.
+
+### CLI Output
+After each migration, the CLI displays:
+- C and Rust line counts
+- `gcc`, `rustc`, and `cargo` compilation times
+- Formatted generated `.rs` source code
+- Side-by-side C vs. Rust I/O comparison for every test case
+- Links to the generated `.md` and `.json` reports in `reports/`
+
 ## Running Tests
 
 ```bash
