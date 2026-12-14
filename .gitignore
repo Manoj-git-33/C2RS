@@ -14,12 +14,8 @@ venv/
 # Migration runtime directories (keep .gitkeep)
 input/*
 !input/.gitkeep
-output/*
-!output/.gitkeep
 workspace/*
 !workspace/.gitkeep
-reports/*
-!reports/.gitkeep
 
 # Logs & OS
 *.log

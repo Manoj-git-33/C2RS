@@ -1,0 +1,319 @@
+{
+  "original_c_file": "calculator.c",
+  "generated_rust_file": "calculator.rs",
+  "migration_timestamp": "2026-12-12T12:05:52.480429+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "calculator.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\basic\\calculator.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf",
+          "scanf"
+        ],
+        "line_start": 3,
+        "line_end": 24
+      }
+    ],
+    "variables": [
+      "a",
+      "b"
+    ],
+    "variable_details": [
+      {
+        "name": "a",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "b",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "conditionals",
+      "functions",
+      "io"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [
+      "Checks if the divisor is zero before performing division to prevent division by zero errors."
+    ],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Potential integer overflow during addition, subtraction, or multiplication of the two integers.",
+      "Lack of validation for scanf return values, which can lead to undefined behavior or usage of uninitialized variables if input parsing fails.",
+      "Use of the deprecated and potentially unsafe scanf function."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 8,
+        "column": 5
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 11,
+        "column": 5
+      }
+    ],
+    "parse_success": true,
+    "program_summary": "The program is a basic calculator implemented in C that prompts the user for two integers, performs addition, subtraction, multiplication, and division, and prints the results to the standard output."
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32"
+    },
+    "function_mappings": {
+      "printf": "println! or print!",
+      "scanf": "std::io::stdin().read_line"
+    },
+    "struct_mappings": {},
+    "ownership_patterns": [
+      "Use standard local stack variables for integers a and b.",
+      "No heap allocations or complex pointer ownership are required."
+    ],
+    "pointer_conversions": [
+      "Eliminate raw pointer references (&raw mut a, &raw mut b) used in C scanf by utilizing Rust's safe std::io buffered reading and parsing into local variables."
+    ],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [
+      "std::io",
+      "std::io::Write"
+    ],
+    "stdlib_alternatives": {
+      "printf": "println!",
+      "scanf": "io::stdin().read_line() combined with .trim().parse::<i32>()"
+    },
+    "semantic_differences": [
+      "C scanf ignores leading whitespace and parses tokens; Rust line-based parsing requires reading a full line, trimming whitespace, and parsing the integer.",
+      "C arithmetic operations can silently overflow depending on platform behavior; Rust debug mode panics on overflow and release mode wraps or uses checked operations (wrapping_add, wrapping_sub, wrapping_mul, checked_div)."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "Input parsing must handle potential ParseIntError gracefully to avoid panics on invalid user input.",
+      "Must explicitly flush stdout when printing prompts without a trailing newline before reading from stdin."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 5,
+    "passed_tests": 5,
+    "failed_tests": 0,
+    "results": [
+      {
+        "test_case": {
+          "name": "normal_positive_values",
+          "category": "arithmetic",
+          "stdin_data": "10\n5\n",
+          "args": [],
+          "description": "Test calculator with two normal positive integers"
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = 15\nSubtraction = 5\nMultiplication = 50\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = 15\nSubtraction = 5\nMultiplication = 50\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "zero_values",
+          "category": "boundary",
+          "stdin_data": "0\n0\n",
+          "args": [],
+          "description": "Test calculator with both numbers as zero"
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = 0\nSubtraction = 0\nMultiplication = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = 0\nSubtraction = 0\nMultiplication = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "zero_divisor",
+          "category": "boundary",
+          "stdin_data": "10\n0\n",
+          "args": [],
+          "description": "Test calculator with a zero divisor to verify division by zero handling"
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = 10\nSubtraction = 10\nMultiplication = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = 10\nSubtraction = 10\nMultiplication = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "negative_values",
+          "category": "arithmetic",
+          "stdin_data": "-10\n-5\n",
+          "args": [],
+          "description": "Test calculator with two negative integers"
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = -15\nSubtraction = -5\nMultiplication = 50\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = -15\nSubtraction = -5\nMultiplication = 50\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "mixed_signs",
+          "category": "arithmetic",
+          "stdin_data": "-15\n3\n",
+          "args": [],
+          "description": "Test calculator with mixed sign inputs (negative first, positive second)"
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = -12\nSubtraction = -18\nMultiplication = -45\nDivision = -5\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter first number: Enter second number: Addition = -12\nSubtraction = -18\nMultiplication = -45\nDivision = -5\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": [
+      "Original C program uses unchecked scanf(); malformed or empty stdin causes C Undefined Behavior (uninitialized memory reads) and is excluded from equivalence checks."
+    ]
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "summary": "Rust compiled cleanly and passed 5/5 differential tests against the original C binary. (Empirical differential verification; not a formal mathematical proof.)",
+    "unresolved_differences": [],
+    "memory_safety_notes": [],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "Input parsing must handle potential ParseIntError gracefully to avoid panics on invalid user input.",
+    "Must explicitly flush stdout when printing prompts without a trailing newline before reading from stdin."
+  ],
+  "manual_review_requirements": [],
+  "error_message": null
+}

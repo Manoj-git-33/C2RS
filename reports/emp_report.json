@@ -1,0 +1,420 @@
+{
+  "original_c_file": "emp.c",
+  "generated_rust_file": "emp.rs",
+  "migration_timestamp": "2026-12-09T17:33:11.285908+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "emp.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\input\\emp.c",
+    "functions": [
+      "displayEmployees",
+      "searchEmployee",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "displayEmployees",
+        "return_type": "void",
+        "parameters": [
+          "struct Employee[] emp",
+          "int n"
+        ],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 10,
+        "line_end": 20
+      },
+      {
+        "name": "searchEmployee",
+        "return_type": "void",
+        "parameters": [
+          "struct Employee[] emp",
+          "int n",
+          "int searchId"
+        ],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 22,
+        "line_end": 40
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf",
+          "scanf",
+          "displayEmployees",
+          "searchEmployee"
+        ],
+        "line_start": 42,
+        "line_end": 70
+      }
+    ],
+    "variables": [
+      "i",
+      "found",
+      "emp",
+      "n",
+      "searchId"
+    ],
+    "variable_details": [
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "found",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "emp",
+        "data_type": "struct Employee[50]",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": true
+      },
+      {
+        "name": "n",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "searchId",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int",
+      "struct Employee[50]",
+      "struct Employee[]",
+      "void"
+    ],
+    "structs": [
+      "Employee"
+    ],
+    "enums": [],
+    "constructs": [
+      "arrays",
+      "conditionals",
+      "functions",
+      "io",
+      "loops",
+      "structs"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "advanced",
+    "migration_risks": [
+      "Unchecked return values from scanf can lead to undefined behavior or uninitialized variables if input fails.",
+      "Using %49s with scanf reads whitespace-delimited strings, which may not capture full names with spaces.",
+      "Lack of bounds checking on the user-provided 'n' value relative to the fixed array capacity (50) could result in stack buffer overflow if n > 50."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 48,
+        "column": 5
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 53,
+        "column": 9
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 56,
+        "column": 9
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 59,
+        "column": 9
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 65,
+        "column": 5
+      }
+    ],
+    "parse_success": true,
+    "program_summary": "The program manages a collection of up to 50 employees using a fixed-size array of structures. It allows the user to input employee details (ID, name, and salary), displays all entered employee records, and provides a search function to find an employee by their ID."
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "float": "f32",
+      "char[50]": "String",
+      "struct Employee": "struct Employee"
+    },
+    "function_mappings": {
+      "displayEmployees": "fn display_employees(emp: &[Employee])",
+      "searchEmployee": "fn search_employee(emp: &[Employee], search_id: i32)",
+      "main": "fn main()"
+    },
+    "struct_mappings": {
+      "Employee": "pub struct Employee {\n    pub id: i32,\n    pub name: String,\n    pub salary: f32,\n}"
+    },
+    "ownership_patterns": [
+      "Pass slices &[Employee] to display_employees and search_employee instead of raw pointers and lengths.",
+      "Use owned String for the employee name inside the Employee struct to safely manage heap allocation.",
+      "Store Employee records in a dynamically-sized Vec<Employee> instead of a fixed 50-element C array, while enforcing input capping to match expected limits if necessary."
+    ],
+    "pointer_conversions": [
+      "Replace C-style array pointers (struct Employee emp[]) with immutable slices (&[Employee])."
+    ],
+    "memory_strategy": "Heap allocation via Vec<Employee> and String, eliminating manual memory management risks.",
+    "rust_imports": [
+      "std::io",
+      "std::io::Write"
+    ],
+    "stdlib_alternatives": {
+      "printf": "println! or print!",
+      "scanf": "io::stdin().read_line(&mut input)"
+    },
+    "semantic_differences": [
+      "Using std::io::stdin().read_line() replaces scanf, providing safe parsing via .trim().parse().",
+      "String fields are used instead of fixed char arrays, removing static buffer overflow hazards.",
+      "Stdout is explicitly flushed before reading inputs to ensure prompts appear correctly without trailing newlines."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "Ensure proper error handling when parsing user numeric inputs from string lines.",
+      "Input size n should be validated against vector capacity or bounds to prevent logical overflows."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 2,
+    "errors": [],
+    "warnings": []
+  },
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 5,
+    "passed_tests": 5,
+    "failed_tests": 0,
+    "results": [
+      {
+        "test_case": {
+          "name": "normal_positive_values",
+          "category": "functional",
+          "stdin_data": "2\n101\nAlice\n50000.50\n102\nBob\n60000.75\n101\n",
+          "args": [],
+          "description": "Tests normal positive values with 2 employees and successfully searches for an existing employee ID."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: 101\nName: Alice\nSalary: 50000.50\n\nEmployee ID: 102\nName: Bob\nSalary: 60000.75\n\nEnter Employee ID to search: \nEmployee Found!\nName: Alice\nSalary: 50000.50\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: 101\nName: Alice\nSalary: 50000.50\n\nEmployee ID: 102\nName: Bob\nSalary: 60000.75\n\nEnter Employee ID to search: \nEmployee Found!\nName: Alice\nSalary: 50000.50\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "zero_values",
+          "category": "boundary",
+          "stdin_data": "1\n0\nZeroName\n0.00\n0\n",
+          "args": [],
+          "description": "Tests zero values for employee ID and salary, and searches for employee ID 0."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: 0\nName: ZeroName\nSalary: 0.00\n\nEnter Employee ID to search: \nEmployee Found!\nName: ZeroName\nSalary: 0.00\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: 0\nName: ZeroName\nSalary: 0.00\n\nEnter Employee ID to search: \nEmployee Found!\nName: ZeroName\nSalary: 0.00\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "negative_values",
+          "category": "functional",
+          "stdin_data": "1\n-1\nNegativeGuy\n-1500.25\n-1\n",
+          "args": [],
+          "description": "Tests negative employee IDs and salaries, and searches for a negative ID."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: -1\nName: NegativeGuy\nSalary: -1500.25\n\nEnter Employee ID to search: \nEmployee Found!\nName: NegativeGuy\nSalary: -1500.25\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: -1\nName: NegativeGuy\nSalary: -1500.25\n\nEnter Employee ID to search: \nEmployee Found!\nName: NegativeGuy\nSalary: -1500.25\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "mixed_signs",
+          "category": "functional",
+          "stdin_data": "2\n-10\nNegativeName\n-1000.00\n20\nPositiveName\n2500.50\n-10\n",
+          "args": [],
+          "description": "Tests a mix of negative and positive employee IDs and salaries."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: -10\nName: NegativeName\nSalary: -1000.00\n\nEmployee ID: 20\nName: PositiveName\nSalary: 2500.50\n\nEnter Employee ID to search: \nEmployee Found!\nName: NegativeName\nSalary: -1000.00\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: -10\nName: NegativeName\nSalary: -1000.00\n\nEmployee ID: 20\nName: PositiveName\nSalary: 2500.50\n\nEnter Employee ID to search: \nEmployee Found!\nName: NegativeName\nSalary: -1000.00\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "search_not_found",
+          "category": "functional",
+          "stdin_data": "1\n1\nCharlie\n40000.00\n999\n",
+          "args": [],
+          "description": "Tests the search functionality when the target employee ID does not exist in the collection."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: 1\nName: Charlie\nSalary: 40000.00\n\nEnter Employee ID to search: \nEmployee not found!\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of employees: \nEnter Employee ID: Enter Employee Name: Enter Employee Salary: \n----- Employee Details -----\n\nEmployee ID: 1\nName: Charlie\nSalary: 40000.00\n\nEnter Employee ID to search: \nEmployee not found!\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": [
+      "Original C program uses unchecked scanf(); malformed or empty stdin causes C Undefined Behavior (uninitialized memory reads) and is excluded from equivalence checks."
+    ]
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "summary": "Rust compiled cleanly and passed 5/5 differential tests against the original C binary. (Empirical differential verification; not a formal mathematical proof.)",
+    "unresolved_differences": [],
+    "memory_safety_notes": [],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "Ensure proper error handling when parsing user numeric inputs from string lines.",
+    "Input size n should be validated against vector capacity or bounds to prevent logical overflows."
+  ],
+  "manual_review_requirements": [],
+  "error_message": null
+}

@@ -1,0 +1,159 @@
+{
+  "original_c_file": "if_else_chain.c",
+  "generated_rust_file": "if_else_chain.rs",
+  "migration_timestamp": "2026-12-13T12:42:34.800500+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "if_else_chain.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\control_flow_tests\\if_else_chain.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 5,
+        "line_end": 20
+      }
+    ],
+    "variables": [
+      "marks"
+    ],
+    "variable_details": [
+      {
+        "name": "marks",
+        "data_type": "int",
+        "scope": "global",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "conditionals",
+      "functions",
+      "io"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Reliance on global mutable state (global variable 'marks') can lead to interior mutability and concurrency issues when translated to safe Rust."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "The program defines a global integer variable representing student marks and uses an if-else chain inside the main function to evaluate the marks and print the corresponding grade to standard output."
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32"
+    },
+    "function_mappings": {
+      "printf": "println!"
+    },
+    "struct_mappings": {},
+    "ownership_patterns": [
+      "Eliminate global mutable state ('static mut marks') by encapsulating variables locally within main or passing them as immutable parameters."
+    ],
+    "pointer_conversions": [],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [],
+    "stdlib_alternatives": {
+      "printf": "println!"
+    },
+    "semantic_differences": [
+      "Global mutable variable 'marks' is replaced with a local stack variable to adhere to Rust safety principles and avoid unsafe blocks."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "C global variable 'marks' introduces interior mutability risks when directly translated via 'static mut'. Refactored to a local variable for safe Rust."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 1,
+    "passed_tests": 1,
+    "failed_tests": 0,
+    "results": [
+      {
+        "test_case": {
+          "name": "default_marks",
+          "category": "normal_input",
+          "stdin_data": "",
+          "args": [],
+          "description": "Tests the default global marks value of 75 which falls into Grade B."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Grade B\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Grade B\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "summary": "Rust compiled cleanly and passed 1/1 differential tests against the original C binary. (Empirical differential verification; not a formal mathematical proof.)",
+    "unresolved_differences": [],
+    "memory_safety_notes": [],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "C global variable 'marks' introduces interior mutability risks when directly translated via 'static mut'. Refactored to a local variable for safe Rust."
+  ],
+  "manual_review_requirements": [],
+  "error_message": null
+}
