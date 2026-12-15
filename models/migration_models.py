@@ -72,6 +72,7 @@ class UBSafetyDecision(BaseModel):
 
     ub_category: str
     severity: Literal["high", "medium", "low"] = "medium"
+    repair_type: Literal["behaviour_preserving", "behaviour_changing"] = "behaviour_preserving"
     line: Optional[int] = None
     rust_strategy: str
     required_pattern_hint: str = ""
@@ -96,6 +97,9 @@ class MigrationPlan(BaseModel):
     semantic_differences: list[str] = Field(default_factory=list)
     unsafe_required: bool = False
     unsafe_justification: Optional[str] = None
+    confidence_level: Literal["high", "medium", "low"] = "high"
+    confidence_reasons: list[str] = Field(default_factory=list)
+    dependency_migration_order: list[str] = Field(default_factory=list)
     dependencies: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     unsupported_features: list[str] = Field(default_factory=list)
@@ -111,13 +115,18 @@ class GeneratedRustCode(BaseModel):
 
 
 class CompilerError(BaseModel):
-    """Structured compiler error or warning."""
+    """Structured compiler error or warning with root-cause metadata."""
 
     type: str = "compile_error"
     code: Optional[str] = None
     message: str
+    file: Optional[str] = None
     line: Optional[int] = None
     column: Optional[int] = None
+    expected_type: Optional[str] = None
+    found_type: Optional[str] = None
+    root_cause: str = ""
+    suggested_fix: str = ""
 
 
 class CompilationResult(BaseModel):
@@ -130,6 +139,7 @@ class CompilationResult(BaseModel):
     raw_stderr: str = ""
     attempt: int = 1
     compile_time_seconds: Optional[float] = None
+    rustc_version: Optional[str] = None
 
 
 class VerificationResult(BaseModel):
@@ -137,6 +147,14 @@ class VerificationResult(BaseModel):
 
     status: VerificationStatus
     verification_level: Optional[VerificationLevel] = None
+    behaviour_classification: Literal[
+        "BEHAVIOUR_PRESERVING",
+        "VERIFIED_WITH_SAFETY_IMPROVEMENTS",
+        "COMPILED_INSUFFICIENT_VERIFICATION",
+        "SEMANTIC_DIFFERENCES",
+        "MIGRATION_FAILED",
+    ] = "BEHAVIOUR_PRESERVING"
+    unverified_notes: list[str] = Field(default_factory=list)
     checklist: VerificationChecklist = Field(default_factory=VerificationChecklist)
     summary: str
     unresolved_differences: list[str] = Field(default_factory=list)
@@ -159,6 +177,20 @@ class RepairHistoryEntry(BaseModel):
     summary: str = ""
 
 
+class AgentErrorDetail(BaseModel):
+    """Structured diagnostic for any error that halts or degrades an agent stage."""
+
+    error_id: str
+    stage: str
+    category: str = "agent_error"
+    file: Optional[str] = None
+    function_name: Optional[str] = None
+    line: Optional[int] = None
+    condition: str = ""
+    message: str
+    suggested_action: str = ""
+
+
 class MigrationRecord(BaseModel):
     """Persistent state record for a single file migration."""
 
@@ -170,6 +202,8 @@ class MigrationRecord(BaseModel):
     started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: Optional[datetime] = None
     compile_attempts: int = 0
+    llm_models_used: list[str] = Field(default_factory=list)
     repair_history: list[RepairHistoryEntry] = Field(default_factory=list)
+    structured_errors: list[AgentErrorDetail] = Field(default_factory=list)
     error_message: Optional[str] = None
     verification_status: Optional[VerificationStatus] = None

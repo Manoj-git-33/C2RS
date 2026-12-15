@@ -175,3 +175,107 @@ def test_10_semantically_equivalent_rust_representations() -> None:
     rust = "fn main() { let numbers = [0i32; 5]; println!(\"{}\", numbers[0]); }\n"
     res = MigrationValidator().validate(rust, plan)
     assert res.passed is True
+
+
+def test_11_reject_raw_pointer_on_borrowed_plan() -> None:
+    plan = MigrationPlan(
+        decision_table=[
+            MigrationDecision(
+                c_construct="int *p",
+                planned_rust_representation="&mut i32",
+                ownership_mode="mutable_borrow",
+                mutable=True,
+            )
+        ]
+    )
+    bad_rust = "fn bump(p: *mut i32) { unsafe { *p += 1; } }\n"
+    res = MigrationValidator().validate(bad_rust, plan)
+    assert res.passed is False
+    assert any(i.category == "ownership_consistency" and "raw pointer" in i.actual for i in res.issues)
+
+
+def test_12_explicit_lifetime_validation() -> None:
+    plan = MigrationPlan(
+        decision_table=[
+            MigrationDecision(
+                c_construct="const int* pick(const int *a, const int *b)",
+                planned_rust_representation="&'a i32",
+                ownership_mode="borrowed",
+                mutable=False,
+            )
+        ]
+    )
+    good_rust = "fn pick<'a>(a: &'a i32, b: &'a i32) -> &'a i32 { if *a > *b { a } else { b } }\n"
+    bad_rust = "fn pick(a: &i32, b: &i32) -> &i32 { a }\n"
+    assert MigrationValidator().validate(good_rust, plan).passed is True
+    bad_res = MigrationValidator().validate(bad_rust, plan)
+    assert bad_res.passed is False
+    assert any(i.category == "ownership_consistency" and "lifetime" in i.actual for i in bad_res.issues)
+
+
+def test_13_signed_unsigned_and_float_width_validation() -> None:
+    plan = MigrationPlan(
+        decision_table=[
+            MigrationDecision(
+                c_construct="unsigned int number",
+                planned_rust_representation="u32",
+                ownership_mode="copy",
+            ),
+            MigrationDecision(
+                c_construct="float a",
+                planned_rust_representation="f32",
+                ownership_mode="copy",
+            ),
+        ]
+    )
+    good_rust = "fn main() { let number: u32 = 4000000000; let a: f32 = 10.5; }\n"
+    bad_rust = "fn main() { let number: i32 = 4000000000; let a: f64 = 10.5; }\n"
+    assert MigrationValidator().validate(good_rust, plan).passed is True
+    bad_res = MigrationValidator().validate(bad_rust, plan)
+    assert bad_res.passed is False
+    assert len(bad_res.issues) == 2
+
+
+def test_14_duplicate_function_and_unsafe_safety_comment_warning() -> None:
+    plan = MigrationPlan(unsafe_required=True)
+    dup_rust = "fn helper() -> i32 { 1 }\nfn helper() -> i32 { 2 }\nfn main() {}\n"
+    res = MigrationValidator().validate(dup_rust, plan)
+    assert res.passed is False
+    assert any("Duplicate function" in i.message for i in res.issues)
+
+    undoc_unsafe = "fn main() { unsafe { let _x = 1; } }\n"
+    res_warn = MigrationValidator().validate(undoc_unsafe, plan)
+    assert res_warn.passed is True
+    assert any("SAFETY:" in w for w in res_warn.warnings)
+
+
+def test_15_reject_infinite_input_loop_without_eof_handling() -> None:
+    plan = MigrationPlan()
+    bad_loop = (
+        "fn main() {\n"
+        "    let mut i = 0;\n"
+        "    while i < 5 {\n"
+        "        if let Some(token) = next_token(&mut buf) {\n"
+        "            if let Ok(val) = token.parse::<i32>() {\n"
+        "                i += 1;\n"
+        "            }\n"
+        "        }\n"
+        "    }\n"
+        "}\n"
+    )
+    res_bad = MigrationValidator().validate(bad_loop, plan)
+    assert res_bad.passed is False
+    assert any("infinite loop" in i.message for i in res_bad.issues)
+
+    good_loop = (
+        "fn main() {\n"
+        "    let mut i = 0;\n"
+        "    while i < 5 {\n"
+        "        match next_token(&mut buf).and_then(|s| s.parse::<i32>().ok()) {\n"
+        "            Some(_v) => { i += 1; }\n"
+        "            None => { std::process::exit(1); }\n"
+        "        }\n"
+        "    }\n"
+        "}\n"
+    )
+    assert MigrationValidator().validate(good_loop, plan).passed is True

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import platform
 import re
 from pathlib import Path
 from typing import Optional
 
 from clang import cindex
 
+from core.semantic_analyzer import SemanticAnalyzer
 from core.ub_analyzer import UBAnalyzer
 from models.analysis_models import (
     ArrayTypeInfo,
@@ -18,6 +20,7 @@ from models.analysis_models import (
     FunctionInfo,
     IntegerTypeInfo,
     MemorySafetyProfile,
+    PlatformTargetInfo,
     StructFieldInfo,
     StructLayoutInfo,
     TypeAnalysisProfile,
@@ -97,6 +100,7 @@ class ClangParser:
             )
 
         functions: list[FunctionInfo] = []
+        function_declarations: list[str] = []
         variables: list[VariableInfo] = []
         data_types: set[str] = set()
         structs: set[str] = set()
@@ -128,6 +132,9 @@ class ClangParser:
         typedef_details: list[TypedefInfo] = []
         array_details: list[ArrayTypeInfo] = []
         fn_pointers: list[str] = []
+        void_pointers: list[str] = []
+        float_types: list[str] = []
+        char_strings: list[str] = []
         const_quals: list[str] = []
         volatile_quals: list[str] = []
         int_types_seen: dict[str, IntegerTypeInfo] = {}
@@ -164,7 +171,11 @@ class ClangParser:
 
             kind = node.kind
 
-            if kind == cindex.CursorKind.FUNCTION_DECL and node.is_definition():
+            if kind == cindex.CursorKind.FUNCTION_DECL:
+                if not node.is_definition():
+                    if node.spelling and node.spelling not in function_declarations:
+                        function_declarations.append(node.spelling)
+                    return
                 constructs.add("functions")
                 params = [
                     f"{arg.type.spelling} {arg.spelling}".strip()
@@ -199,7 +210,8 @@ class ClangParser:
                     constructs.add("arrays")
                     array_details.append(self._extract_array_info(node.spelling, node.type))
                 self._record_qualifiers_and_ints(
-                    node.spelling, node.type, const_quals, volatile_quals, fn_pointers, int_types_seen
+                    node.spelling, node.type, const_quals, volatile_quals, fn_pointers, int_types_seen,
+                    void_pointers, float_types, char_strings,
                 )
                 data_types.add(type_spelling.replace("*", "").strip())
                 scope = "local" if current_fn else "global"
@@ -225,9 +237,20 @@ class ClangParser:
                     constructs.add("arrays")
                     array_details.append(self._extract_array_info(node.spelling, node.type))
                 self._record_qualifiers_and_ints(
-                    node.spelling, node.type, const_quals, volatile_quals, fn_pointers, int_types_seen
+                    node.spelling, node.type, const_quals, volatile_quals, fn_pointers, int_types_seen,
+                    void_pointers, float_types, char_strings,
                 )
                 data_types.add(type_spelling.replace("*", "").strip())
+                if node.spelling:
+                    variables.append(
+                        VariableInfo(
+                            name=node.spelling,
+                            data_type=type_spelling,
+                            scope="parameter",
+                            is_pointer=is_ptr,
+                            is_array=is_arr,
+                        )
+                    )
 
             elif kind == cindex.CursorKind.STRUCT_DECL and node.is_definition():
                 sname = node.spelling or "<anonymous_struct>"
@@ -403,24 +426,32 @@ class ClangParser:
         fn_names = [f.name for f in functions]
         var_names = list(dict.fromkeys(v.name for v in variables if v.name))
 
+        target_info = self._detect_target_info(index, self.clang_args)
+
         type_profile = TypeAnalysisProfile(
+            target_info=target_info,
             structs=struct_layouts,
             unions=union_layouts,
             enums=enum_details,
             typedefs=typedef_details,
             arrays=array_details,
             function_pointers=list(dict.fromkeys(fn_pointers)),
+            void_pointers=list(dict.fromkeys(void_pointers)),
+            float_types=list(dict.fromkeys(float_types)),
+            char_strings=list(dict.fromkeys(char_strings)),
             const_qualifiers=list(dict.fromkeys(const_quals)),
             volatile_qualifiers=list(dict.fromkeys(volatile_quals)),
             integer_types=list(int_types_seen.values()),
         )
 
         ub_report = UBAnalyzer().analyze_tu(resolved, tu)
+        semantic_profile = SemanticAnalyzer().analyze_tu(resolved, tu)
 
         return CAnalysisReport(
             file=resolved.name,
             file_path=str(resolved),
             functions=fn_names,
+            function_declarations=function_declarations,
             function_details=functions,
             variables=var_names,
             variable_details=variables,
@@ -444,6 +475,40 @@ class ClangParser:
             memory_profile=memory_profile,
             type_profile=type_profile,
             ub_report=ub_report,
+            semantic_profile=semantic_profile,
+        )
+
+    @staticmethod
+    def _detect_target_info(index: cindex.Index, clang_args: list[str]) -> PlatformTargetInfo:
+        """Detect target OS, architecture, pointer/long bit-widths, char signedness, and ABI data model."""
+        pointer_bits = 64
+        long_bits = 32
+        char_signed = True
+        probe_tu = index.parse(
+            "__c2rs_abi_probe.c",
+            args=clang_args,
+            unsaved_files=[("__c2rs_abi_probe.c", "long __c2rs_l; void *__c2rs_p; char __c2rs_c;")],
+        )
+        for child in probe_tu.cursor.get_children():
+            if child.kind == cindex.CursorKind.VAR_DECL:
+                sz = child.type.get_size()
+                if child.spelling == "__c2rs_l" and sz > 0:
+                    long_bits = sz * 8
+                elif child.spelling == "__c2rs_p" and sz > 0:
+                    pointer_bits = sz * 8
+                elif child.spelling == "__c2rs_c":
+                    char_signed = child.type.kind == cindex.TypeKind.CHAR_S
+        data_model = "ILP32" if pointer_bits == 32 else ("LLP64" if long_bits == 32 else "LP64")
+        target_arg = next((a for a in clang_args if a.startswith("--target=")), "")
+        target_os = target_arg.split("=", 1)[1] if target_arg else platform.system().lower()
+        arch = "32-bit" if pointer_bits == 32 else f"64-bit ({platform.machine().lower() or 'x86_64'})"
+        return PlatformTargetInfo(
+            target_os=target_os,
+            architecture=arch,
+            data_model=data_model,
+            pointer_bits=pointer_bits,
+            long_bits=long_bits,
+            char_signed=char_signed,
         )
 
     @staticmethod
@@ -460,6 +525,7 @@ class ClangParser:
                         is_const=child.type.is_const_qualified(),
                         is_volatile=child.type.is_volatile_qualified(),
                         is_bitfield=child.is_bitfield(),
+                        bitfield_width=child.get_bitfield_width() if child.is_bitfield() else None,
                     )
                 )
         return StructLayoutInfo(name=name, is_union=is_union, fields=fields)
@@ -498,6 +564,9 @@ class ClangParser:
         volatile_quals: list[str],
         fn_pointers: list[str],
         int_types_seen: dict[str, IntegerTypeInfo],
+        void_pointers: Optional[list[str]] = None,
+        float_types: Optional[list[str]] = None,
+        char_strings: Optional[list[str]] = None,
     ) -> None:
         spelling = c_type.spelling
         if c_type.is_const_qualified() or "const " in spelling:
@@ -505,26 +574,50 @@ class ClangParser:
         if c_type.is_volatile_qualified() or "volatile " in spelling:
             volatile_quals.append(f"{spelling} {name}".strip())
 
+        canon = c_type.get_canonical()
         if c_type.kind == cindex.TypeKind.POINTER and c_type.get_pointee().kind == cindex.TypeKind.FUNCTIONPROTO:
             fn_pointers.append(f"{spelling} {name}".strip())
+        elif void_pointers is not None and canon.kind == cindex.TypeKind.POINTER and canon.get_pointee().kind == cindex.TypeKind.VOID:
+            void_pointers.append(f"{spelling} {name}".strip())
+        elif float_types is not None and canon.kind in (
+            cindex.TypeKind.FLOAT,
+            cindex.TypeKind.DOUBLE,
+            cindex.TypeKind.LONGDOUBLE,
+        ):
+            float_types.append(f"{spelling} {name}".strip())
+        elif char_strings is not None and canon.kind in (
+            cindex.TypeKind.CONSTANTARRAY,
+            cindex.TypeKind.INCOMPLETEARRAY,
+            cindex.TypeKind.POINTER,
+        ):
+            elem = canon.element_type if canon.kind != cindex.TypeKind.POINTER else canon.get_pointee()
+            if elem.get_canonical().kind in (
+                cindex.TypeKind.CHAR_S,
+                cindex.TypeKind.CHAR_U,
+                cindex.TypeKind.SCHAR,
+                cindex.TypeKind.UCHAR,
+            ):
+                char_strings.append(f"{spelling} {name}".strip())
 
-        canon = c_type.get_canonical()
-        int_map: dict[cindex.TypeKind, tuple[int, bool, str]] = {
-            cindex.TypeKind.CHAR_S: (8, True, "i8"),
-            cindex.TypeKind.SCHAR: (8, True, "i8"),
-            cindex.TypeKind.CHAR_U: (8, False, "u8"),
-            cindex.TypeKind.UCHAR: (8, False, "u8"),
-            cindex.TypeKind.SHORT: (16, True, "i16"),
-            cindex.TypeKind.USHORT: (16, False, "u16"),
-            cindex.TypeKind.INT: (32, True, "i32"),
-            cindex.TypeKind.UINT: (32, False, "u32"),
-            cindex.TypeKind.LONG: (64, True, "i64"),
-            cindex.TypeKind.ULONG: (64, False, "u64"),
-            cindex.TypeKind.LONGLONG: (64, True, "i64"),
-            cindex.TypeKind.ULONGLONG: (64, False, "u64"),
+        int_map: dict[cindex.TypeKind, tuple[int, bool]] = {
+            cindex.TypeKind.CHAR_S: (8, True),
+            cindex.TypeKind.SCHAR: (8, True),
+            cindex.TypeKind.CHAR_U: (8, False),
+            cindex.TypeKind.UCHAR: (8, False),
+            cindex.TypeKind.SHORT: (16, True),
+            cindex.TypeKind.USHORT: (16, False),
+            cindex.TypeKind.INT: (32, True),
+            cindex.TypeKind.UINT: (32, False),
+            cindex.TypeKind.LONG: (32, True),
+            cindex.TypeKind.ULONG: (32, False),
+            cindex.TypeKind.LONGLONG: (64, True),
+            cindex.TypeKind.ULONGLONG: (64, False),
         }
         if canon.kind in int_map and spelling not in int_types_seen:
-            bits, signed, rust_t = int_map[canon.kind]
+            fallback_bits, signed = int_map[canon.kind]
+            actual_bytes = canon.get_size()
+            bits = actual_bytes * 8 if actual_bytes > 0 else fallback_bits
+            rust_t = f"{'i' if signed else 'u'}{bits}"
             int_types_seen[spelling] = IntegerTypeInfo(
                 c_type=spelling,
                 bit_width=bits,

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import random
+import re
 import shutil
 import time
 from pathlib import Path
@@ -52,22 +55,37 @@ class TesterAgent:
         include_dirs: list[Path],
         workdir: Path,
         binary_name: str = "project_c",
-    ) -> tuple[Optional[Path], Optional[str], float]:
-        """Compile a multi-file C project using GCC inside workdir."""
+    ) -> tuple[Optional[Path], Optional[str], Optional[float]]:
+        """Compile a multi-file C project (including nested subdirs) using GCC inside workdir."""
         proj_dir = workdir / "c_project"
         proj_dir.mkdir(parents=True, exist_ok=True)
+        root_dir = include_dirs[0].resolve() if include_dirs else c_files[0].parent.resolve()
+
         local_sources: list[str] = []
         for src in c_files:
-            dest = proj_dir / src.name
+            try:
+                rel = src.resolve().relative_to(root_dir)
+            except ValueError:
+                rel = Path(src.name)
+            dest = proj_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest)
             local_sources.append(str(dest))
 
-        # Copy headers from include_dirs so relative #include "..." resolves cleanly
-        include_flags: list[str] = []
+        include_flags: list[str] = ["-I", str(proj_dir)]
+        seen_inc: set[Path] = {proj_dir}
         for inc in include_dirs:
             for hdr in inc.glob("*.h"):
-                shutil.copy2(hdr, proj_dir / hdr.name)
-            include_flags.extend(["-I", str(proj_dir)])
+                try:
+                    rel_h = hdr.resolve().relative_to(root_dir)
+                except ValueError:
+                    rel_h = Path(hdr.name)
+                dest_h = proj_dir / rel_h
+                dest_h.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(hdr, dest_h)
+                if dest_h.parent not in seen_inc:
+                    seen_inc.add(dest_h.parent)
+                    include_flags.extend(["-I", str(dest_h.parent)])
 
         ext = ".exe" if os.name == "nt" else ""
         c_binary = proj_dir / f"{binary_name}{ext}"
@@ -80,11 +98,11 @@ class TesterAgent:
         if outcome.executed and outcome.exit_code == 0 and c_binary.exists():
             return c_binary, None, elapsed
         err = outcome.error_message or outcome.stderr or "GCC multi-file compilation failed"
-        return None, err.strip(), elapsed
+        return None, err.strip(), (elapsed if outcome.executed else None)
 
     def compile_c(
         self, c_source_path: Path, workdir: Path
-    ) -> tuple[Optional[Path], Optional[str], float]:
+    ) -> tuple[Optional[Path], Optional[str], Optional[float]]:
         """Compile the original C program using GCC inside workdir and return (binary, error, seconds)."""
         local_c = workdir / c_source_path.name
         shutil.copy2(c_source_path, local_c)
@@ -101,7 +119,7 @@ class TesterAgent:
             return c_binary, None, elapsed
 
         err = outcome.error_message or outcome.stderr or "GCC compilation failed"
-        return None, err.strip(), elapsed
+        return None, err.strip(), (elapsed if outcome.executed else None)
 
     def generate_test_cases(
         self,
@@ -182,7 +200,54 @@ class TesterAgent:
                     system_instruction="You are a QA engineer designing deterministic differential tests.",
                 )
                 if generated.test_cases:
-                    return generated.test_cases
+                    cases = generated.test_cases
+                    # Ensure error/invalid inputs are always tested against Rust
+                    if not any(c.category == "invalid_inputs" for c in cases):
+                        cases.append(
+                            TestCase(
+                                name="invalid_input_error",
+                                category="invalid_inputs",
+                                stdin_data="abc\nxyz\n" if uses_stdin else "",
+                                args=["invalid_arg"] if uses_argv and not uses_stdin else [],
+                                is_ub_or_invalid_c=unchecked_scanf,
+                                description="Verify Rust handles malformed/error input safely.",
+                            )
+                        )
+                        cases.append(
+                            TestCase(
+                                name="empty_input_error",
+                                category="invalid_inputs",
+                                stdin_data="",
+                                is_ub_or_invalid_c=unchecked_scanf,
+                                description="Verify Rust handles empty input safely.",
+                            )
+                        )
+                    if uses_stdin and ("arrays" in analysis.constructs or "dynamic_memory" in analysis.constructs):
+                        if not any(c.name == "insufficient_input" for c in cases):
+                            cases.append(
+                                TestCase(
+                                    name="insufficient_input",
+                                    category="invalid_inputs",
+                                    stdin_data="5\n10 20 30\n",
+                                    is_ub_or_invalid_c=unchecked_scanf,
+                                    description="Verify program terminates cleanly on insufficient elements (no infinite loop).",
+                                )
+                            )
+                        if not any(c.name == "invalid_element" for c in cases):
+                            cases.append(
+                                TestCase(
+                                    name="invalid_element",
+                                    category="invalid_inputs",
+                                    stdin_data="3\n10 abc 30\n",
+                                    is_ub_or_invalid_c=unchecked_scanf,
+                                    description="Verify program terminates cleanly on non-numeric array element.",
+                                )
+                            )
+                    if analysis.type_profile.float_types:
+                        for c in cases:
+                            if c.float_tolerance is None:
+                                c.float_tolerance = 1e-5
+                    return cases
             except Exception as exc:  # noqa: BLE001
                 logger.warning("LLM test case generation failed, using fallback fixtures: %s", exc)
 
@@ -243,7 +308,14 @@ class TesterAgent:
         passed = 0
         failed = 0
 
+        has_int_ovf_ub = "integer_overflow" in analysis.ub_report.categories_flagged
         for tc in cases:
+            if has_int_ovf_ub and (
+                "2147483647" in tc.stdin_data
+                or "-2147483648" in tc.stdin_data
+                or "overflow" in tc.name.lower()
+            ):
+                tc.is_ub_or_invalid_c = True
             c_out = self.execution_manager.run_command(
                 cmd=[str(c_binary), *tc.args],
                 cwd=workdir,
@@ -301,6 +373,8 @@ class TesterAgent:
         c_stdout = c_out.stdout.replace("\r\n", "\n")
         r_stdout = r_out.stdout.replace("\r\n", "\n")
         output_eq = c_stdout == r_stdout
+        if not output_eq and tc.float_tolerance is not None:
+            output_eq = TesterAgent._stdout_within_float_tolerance(c_stdout, r_stdout, tc.float_tolerance)
         if not output_eq:
             differences.append(f"stdout mismatch: C={c_stdout!r} vs Rust={r_stdout!r}")
 
@@ -314,7 +388,19 @@ class TesterAgent:
         if not exit_eq:
             differences.append(f"exit_code mismatch: C={c_out.exit_code} vs Rust={r_out.exit_code}")
 
-        behavioural_eq = exec_ok and output_eq and stderr_eq and exit_eq
+        if tc.is_ub_or_invalid_c:
+            # C execution on UB/invalid input is not a valid equivalence oracle;
+            # verify Rust handles the error input safely without crashing or hanging.
+            behavioural_eq = r_out.executed and not r_out.timed_out
+            if not behavioural_eq:
+                eq_class = "MISMATCH"
+            elif output_eq and exit_eq:
+                eq_class = "UB_EXCLUDED"
+            else:
+                eq_class = "SAFER_BEHAVIOUR"
+        else:
+            behavioural_eq = exec_ok and output_eq and stderr_eq and exit_eq
+            eq_class = "BEHAVIOUR_PRESERVED" if behavioural_eq else "MISMATCH"
         return TestCaseResult(
             test_case=tc,
             c_outcome=c_out,
@@ -323,6 +409,7 @@ class TesterAgent:
             output_equivalent=output_eq,
             exit_code_equivalent=exit_eq,
             behaviourally_equivalent=behavioural_eq,
+            equivalence_classification=eq_class,  # type: ignore[arg-type]
             differences=differences,
         )
 
@@ -362,6 +449,20 @@ class TesterAgent:
                     TestCase(name="single_zero", category="arithmetic", stdin_data="1\n0\n"),
                     TestCase(name="negative_elements", category="control_flow", stdin_data="3\n-5 0 5\n"),
                     TestCase(name="zero_count", category="boundary_testing", stdin_data="0\n"),
+                    TestCase(
+                        name="insufficient_input",
+                        category="invalid_inputs",
+                        stdin_data="5\n10 20 30\n",
+                        is_ub_or_invalid_c=unchecked_scanf,
+                        description="Verify termination on insufficient elements.",
+                    ),
+                    TestCase(
+                        name="invalid_element",
+                        category="invalid_inputs",
+                        stdin_data="3\n10 abc 30\n",
+                        is_ub_or_invalid_c=unchecked_scanf,
+                        description="Verify termination on non-numeric element.",
+                    ),
                 ]
             else:
                 cases = [
@@ -370,14 +471,101 @@ class TesterAgent:
                     TestCase(name="negative_value", category="arithmetic", stdin_data="-20\n4\n"),
                     TestCase(name="both_zero", category="boundary_testing", stdin_data="0\n0\n"),
                     TestCase(name="large_values", category="boundary_testing", stdin_data="100000\n25000\n"),
+                    TestCase(name="int32_boundaries", category="boundary_testing", stdin_data="-2147483648\n2147483647\n"),
                 ]
-            if not unchecked_scanf:
-                cases.extend([
-                    TestCase(name="invalid_input", category="invalid_inputs", stdin_data="abc\nxyz\n"),
-                    TestCase(name="empty_input", category="invalid_inputs", stdin_data=""),
-                ])
+            cases.extend([
+                TestCase(
+                    name="invalid_input",
+                    category="invalid_inputs",
+                    stdin_data="abc\nxyz\n",
+                    is_ub_or_invalid_c=unchecked_scanf,
+                    description="Verify malformed non-numeric input handling.",
+                ),
+                TestCase(
+                    name="empty_input",
+                    category="invalid_inputs",
+                    stdin_data="",
+                    is_ub_or_invalid_c=unchecked_scanf,
+                    description="Verify empty input handling.",
+                ),
+            ])
             return cases
 
         return [
             TestCase(name="default_execution", category="normal_execution", stdin_data=""),
         ]
+
+    @staticmethod
+    def _stdout_within_float_tolerance(c_stdout: str, r_stdout: str, tol: float) -> bool:
+        """Compare stdout tokens allowing numeric floats within `tol` while requiring text equality."""
+        c_toks = c_stdout.split()
+        r_toks = r_stdout.split()
+        if len(c_toks) != len(r_toks):
+            return False
+        for ct, rt in zip(c_toks, r_toks):
+            if ct == rt:
+                continue
+            try:
+                if abs(float(ct) - float(rt)) > tol:
+                    return False
+            except ValueError:
+                return False
+        return True
+
+    def run_fuzz_tests(
+        self,
+        c_binary: Path,
+        rust_binary: Path,
+        workdir: Path,
+        count: int = 15,
+        seed: int = 42,
+        uses_stdin: bool = True,
+    ) -> tuple[int, list[str]]:
+        """Run seeded differential fuzzing with boundary-biased & random inputs, saving failures."""
+        rng = random.Random(seed)
+        boundary_pool = [0, 1, -1, 2147483647, -2147483648, 2147483646, -2147483647]
+        failures: list[dict[str, str]] = []
+        saved_paths: list[str] = []
+
+        for i in range(count):
+            if uses_stdin:
+                if i % 4 == 0:
+                    a, b = rng.choice(boundary_pool), rng.choice(boundary_pool)
+                else:
+                    a, b = rng.randint(-10000, 10000), rng.randint(-10000, 10000)
+                stdin_data = f"{a}\n{b}\n"
+                args: list[str] = []
+            else:
+                stdin_data = ""
+                args = [str(rng.choice(boundary_pool)), str(rng.randint(-100, 100))]
+
+            c_out = self.execution_manager.run_command(cmd=[str(c_binary), *args], cwd=workdir, stdin_data=stdin_data)
+            r_out = self.execution_manager.run_command(cmd=[str(rust_binary), *args], cwd=workdir, stdin_data=stdin_data)
+            res = self._compare_outcomes(
+                TestCase(name=f"fuzz_{i + 1}", category="fuzz_testing", stdin_data=stdin_data, args=args),
+                c_out,
+                r_out,
+            )
+            if not res.behaviourally_equivalent:
+                failures.append({"case": f"fuzz_{i + 1}", "stdin": stdin_data, "diffs": "; ".join(res.differences)})
+
+        if failures:
+            fail_file = workdir / "fuzz_failures.json"
+            fail_file.write_text(json.dumps(failures, indent=2), encoding="utf-8")
+            saved_paths.append(str(fail_file))
+        return count, saved_paths
+
+    def run_miri_check(self, cargo_project_dir: Path, workdir: Path) -> list[str]:
+        """Run `cargo miri test` when installed to check Rust UB; returns notes gracefully if unavailable."""
+        if not (cargo_project_dir / "Cargo.toml").exists():
+            return []
+        outcome = self.execution_manager.run_command(
+            cmd=["cargo", "miri", "test"],
+            cwd=cargo_project_dir,
+            timeout_seconds=60,
+        )
+        if not outcome.executed:
+            return ["Miri not available on this host; skipped Miri runtime UB check."]
+        if outcome.exit_code != 0:
+            return [f"Miri reported issues: {(outcome.stderr or outcome.stdout).strip()[:200]}"]
+        return ["Miri check passed with 0 UB findings."]

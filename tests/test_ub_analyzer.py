@@ -129,3 +129,82 @@ def test_ub_aware_planning_validation_and_verification(tmp_path: Path) -> None:
     assert len(ver.resolved_ub_findings) >= 1
     assert len(ver.unresolved_ub_findings) == 0
     assert any("Safety improvement" in n for n in ver.memory_safety_notes)
+
+
+def test_dangling_local_pointer_return_detected(tmp_path: Path) -> None:
+    c_file = tmp_path / "dangling.c"
+    c_file.write_text(
+        "int* make_dangling() {\n"
+        "    int x = 42;\n"
+        "    return &x;\n"
+        "}\n"
+        "int* make_dangling_var() {\n"
+        "    int y = 7;\n"
+        "    int *p = &y;\n"
+        "    return p;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    report = ClangParser().parse_file(c_file)
+    dangling = [
+        f for f in report.ub_report.findings
+        if f.category == "use_after_free" and "Dangling pointer" in f.message
+    ]
+    assert len(dangling) == 2
+    assert report.ub_report.has_critical_ub is True
+
+
+def test_memory_leak_detected(tmp_path: Path) -> None:
+    c_file = tmp_path / "leak.c"
+    c_file.write_text(
+        "#include <stdlib.h>\n"
+        "void leaky() {\n"
+        "    int *p = (int*)malloc(sizeof(int));\n"
+        "    *p = 10;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    report = ClangParser().parse_file(c_file)
+    assert "memory_leak" in report.ub_report.categories_flagged
+    assert any("memory leak" in f.message.lower() for f in report.ub_report.findings)
+
+
+def test_ub_accuracy_constant_overflow_loop_bounds_cfg_and_uninit_ptr(tmp_path: Path) -> None:
+    c_file = tmp_path / "ub_accuracy.c"
+    c_file.write_text(
+        "int main() {\n"
+        "    int a = 2147483647;\n"
+        "    int b = a + 1;\n"
+        "    int zero = 0;\n"
+        "    if (a > 5) {\n"
+        "        int res = a / zero;\n"
+        "    }\n"
+        "    int arr[5];\n"
+        "    for (int i = 0; i <= 5; i++) {\n"
+        "        arr[i] = i;\n"
+        "    }\n"
+        "    int *uninit_p;\n"
+        "    *uninit_p = 10;\n"
+        "    return b;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    report = ClangParser().parse_file(c_file)
+    findings = report.ub_report.findings
+
+    ovf = [f for f in findings if f.category == "integer_overflow" and f.certainty == "definite"]
+    assert len(ovf) >= 1 and ovf[0].severity == "high"
+
+    div = [f for f in findings if f.category == "division" and f.certainty == "definite"]
+    assert len(div) == 1
+    assert div[0].condition_context is not None and "a > 5" in div[0].condition_context
+
+    oob = [f for f in findings if f.category == "array_access" and "Buffer overflow in loop" in f.message]
+    assert len(oob) == 1 and oob[0].certainty == "definite"
+
+    ptr = [f for f in findings if f.category == "null_pointers" and "uninitialized pointer" in f.message]
+    assert len(ptr) == 1 and ptr[0].certainty == "definite"
+
+    _, ub_plan = build_ub_safety_plan(report.ub_report)
+    div_dec = next(d for d in ub_plan if d.ub_category == "division")
+    assert div_dec.repair_type == "behaviour_changing"

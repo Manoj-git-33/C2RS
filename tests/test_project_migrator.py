@@ -154,3 +154,30 @@ def test_project_dependency_analyzer_globals_and_cycles(tmp_path: Path) -> None:
     # Topological order puts b.c before a.c and a.c before main.c
     assert graph.module_order.index("b.c") < graph.module_order.index("a.c")
     assert graph.module_order.index("a.c") < graph.module_order.index("main.c")
+
+
+def test_nested_c_project_compile_and_duplicate_decl_detection(tmp_path: Path) -> None:
+    proj = tmp_path / "nested_proj"
+    (proj / "utils").mkdir(parents=True)
+    (proj / "utils" / "helper.h").write_text("int add_one(int x);\n", encoding="utf-8")
+    (proj / "utils" / "helper.c").write_text('#include "helper.h"\nint add_one(int x) { return x + 1; }\n', encoding="utf-8")
+    (proj / "conflict.h").write_text("double add_one(double x);\n", encoding="utf-8")
+    (proj / "main.c").write_text('#include "utils/helper.h"\nint main() { return add_one(4) - 5; }\n', encoding="utf-8")
+
+    c_files, h_files = ProjectMigrator.discover_project_files(proj)
+    assert len(c_files) == 2 and len(h_files) == 2
+
+    include_dirs = [proj] + sorted({h.parent for h in h_files if h.parent != proj})
+    parser = ClangParser(clang_args=["-std=c11", *(f"-I{d}" for d in include_dirs)])
+    analyses = [parser.parse_file(c) for c in c_files]
+    graph = ProjectDependencyAnalyzer().analyze(c_files, h_files, analyses)
+    assert any("add_one" in d for d in graph.duplicate_declarations)
+
+    # Verify nested compile_c_project preserves utils/helper.h path and compiles cleanly with GCC if available
+    from agents.tester import TesterAgent
+    tester = TesterAgent(execution_manager=ExecutionManager(tmp_path))
+    workdir = tester.execution_manager.create_isolated_workspace("nested_")
+    c_bin, _, _ = tester.compile_c_project(c_files=c_files, include_dirs=include_dirs, workdir=workdir)
+    if c_bin is not None:
+        out = tester.execution_manager.run_command([str(c_bin)], cwd=workdir)
+        assert out.exit_code == 0

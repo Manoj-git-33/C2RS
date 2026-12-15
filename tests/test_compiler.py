@@ -113,3 +113,68 @@ def test_repair_prompts_include_passing_tests_and_history(tmp_path: Path) -> Non
     md_text = md_path.read_text(encoding="utf-8")
     assert "## Repair History" in md_text
     assert "Compilation (Attempt 1)" in md_text
+
+
+def test_run_clippy_handles_missing_cargo_toml(tmp_path: Path) -> None:
+    exec_mgr = ExecutionManager(workspace_root=tmp_path)
+    compiler = CompilerAgent(execution_manager=exec_mgr)
+    assert compiler.run_clippy(tmp_path / "nonexistent_crate", tmp_path) == []
+
+
+def test_compiler_root_cause_extraction_and_cargo_validation(tmp_path: Path) -> None:
+    exec_mgr = ExecutionManager(workspace_root=tmp_path)
+    compiler = CompilerAgent(execution_manager=exec_mgr)
+
+    sample_json = (
+        '{"level":"error","code":{"code":"E0308"},"message":"mismatched types",'
+        '"spans":[{"file_name":"main.rs","line_start":2,"column_start":21,'
+        '"label":"expected `i32`, found `&str`"}]}\n'
+        '{"level":"error","code":{"code":"E0515"},"message":"cannot return reference to local variable `value`",'
+        '"spans":[{"file_name":"main.rs","line_start":6,"column_start":5,"label":"returns a reference to data owned by the current function"}]}\n'
+    )
+    errs, _ = compiler._parse_rustc_json(sample_json)
+    assert len(errs) == 2
+    assert errs[0].type == "type_error"
+    assert errs[0].expected_type == "i32"
+    assert errs[0].found_type == "&str"
+    assert errs[0].file == "main.rs"
+    assert "i32" in errs[0].root_cause and errs[0].suggested_fix != ""
+    assert errs[1].type == "lifetime_error"
+    assert "owned value" in errs[1].suggested_fix
+
+    crate_dir = tmp_path / "crate"
+    crate_dir.mkdir()
+    (crate_dir / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nlibc = "0.2"\n',
+        encoding="utf-8",
+    )
+    assert compiler.validate_cargo_toml(crate_dir) == []
+
+    bad_dir = tmp_path / "bad_crate"
+    bad_dir.mkdir()
+    (bad_dir / "Cargo.toml").write_text('edition = "2021"\n', encoding="utf-8")
+    issues = compiler.validate_cargo_toml(bad_dir)
+    assert len(issues) >= 2
+
+
+def test_build_agent_error_captures_id_location_and_condition() -> None:
+    from core.error_tracker import build_agent_error
+
+    def _boom() -> None:
+        raise ValueError("503 UNAVAILABLE from Gemini")
+
+    try:
+        _boom()
+    except ValueError as exc:
+        detail = build_agent_error(
+            stage="migration_planning",
+            err=exc,
+            condition="Planning calculator.c",
+        )
+        assert detail.error_id == "ERR-PLAN-001"
+        assert detail.stage == "migration_planning"
+        assert detail.file == "test_compiler.py"
+        assert detail.function_name is not None
+        assert detail.line is not None
+        assert "Planning calculator.c" in detail.condition
+        assert "Gemini" in detail.suggested_action

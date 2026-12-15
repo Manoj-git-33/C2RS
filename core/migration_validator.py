@@ -45,8 +45,13 @@ class MigrationValidator:
         warnings: list[str] = []
 
         self._check_unsafe(rust_code, plan, issues)
+        self._check_duplicate_functions(rust_code, issues)
+        self._check_input_loop_termination(rust_code, issues)
         self._check_structs(rust_code, plan, issues)
         self._check_memory_strategy(rust_code, plan, issues)
+
+        if "unsafe" in rust_code and "SAFETY:" not in rust_code:
+            warnings.append("Generated Rust contains `unsafe` without a `// SAFETY:` justification comment.")
 
         for dec in plan.decision_table:
             self._check_decision(rust_code, dec, issues)
@@ -74,6 +79,45 @@ class MigrationValidator:
                     message="Generated Rust uses `unsafe` even though the migration plan marked unsafe_required=False.",
                 )
             )
+
+    @staticmethod
+    def _check_input_loop_termination(
+        rust_code: str, issues: list[ValidationIssue]
+    ) -> None:
+        """Reject `while ... { if let Some(...) = next_token(...) }` loops missing EOF/invalid-token exit."""
+        if re.search(r"\bwhile\b[^{]*\{[^}]*\bif\s+let\s+Some\b[^}]*\bnext_token\b", rust_code, re.DOTALL):
+            if not re.search(r"\bNone\s*=>|\belse\s*\{", rust_code):
+                issues.append(
+                    ValidationIssue(
+                        category="ownership_consistency",
+                        c_construct="scanf input loop",
+                        expected="match next_token(...) { Some(v) => ..., None => break/exit }",
+                        actual="if let Some(...) without None/else",
+                        message=(
+                            "Input loop uses `if let Some` with `next_token` without handling `None`/EOF or parse failure, "
+                            "which causes an infinite loop on insufficient or invalid input."
+                        ),
+                    )
+                )
+
+    @staticmethod
+    def _check_duplicate_functions(
+        rust_code: str, issues: list[ValidationIssue]
+    ) -> None:
+        fn_names = re.findall(r"(?m)^\s*(?:pub\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_]\w*)\s*(?:<|\()", rust_code)
+        seen: set[str] = set()
+        for name in fn_names:
+            if name in seen:
+                issues.append(
+                    ValidationIssue(
+                        category="struct_validation",
+                        c_construct=f"fn {name}",
+                        expected=f"unique fn {name}",
+                        actual=f"duplicate fn {name}",
+                        message=f"Duplicate function definition `{name}` detected in generated Rust.",
+                    )
+                )
+            seen.add(name)
 
     @staticmethod
     def _check_structs(
@@ -149,6 +193,32 @@ class MigrationValidator:
                 )
             return
 
+        # 1b. Signedness & floating-point width consistency
+        if planned in ("u8", "u16", "u32", "u64", "usize") and "unsigned" in dec.c_construct.lower():
+            signed_counterpart = "i" + planned[1:]
+            if re.search(rf"\b{signed_counterpart}\b", rust_code) and not re.search(rf"\b{planned}\b", rust_code):
+                issues.append(
+                    ValidationIssue(
+                        category="type_consistency",
+                        c_construct=dec.c_construct,
+                        expected=planned,
+                        actual=signed_counterpart,
+                        message=f"Unsigned C construct `{dec.c_construct}` was mapped to signed `{signed_counterpart}` instead of `{planned}`.",
+                    )
+                )
+        if planned in ("f32", "f64"):
+            other_float = "f64" if planned == "f32" else "f32"
+            if re.search(rf":\s*{other_float}\b", rust_code) and not re.search(rf"\b{planned}\b", rust_code):
+                issues.append(
+                    ValidationIssue(
+                        category="type_consistency",
+                        c_construct=dec.c_construct,
+                        expected=planned,
+                        actual=other_float,
+                        message=f"Floating-point `{dec.c_construct}` was mapped to `{other_float}` instead of `{planned}`.",
+                    )
+                )
+
         # 2. Owned heap container check (Box / Vec)
         if dec.ownership_mode == "owned":
             if "Box<" in planned and not re.search(r"\bBox\s*<|\bBox\s*::\s*new", rust_code):
@@ -183,6 +253,17 @@ class MigrationValidator:
                 )
 
         # 3. Borrowed / Mutable-borrow consistency
+        if dec.ownership_mode in ("borrowed", "mutable_borrow") and re.search(r"\*mut\s+|\*const\s+", rust_code):
+            issues.append(
+                ValidationIssue(
+                    category="ownership_consistency",
+                    c_construct=dec.c_construct,
+                    expected=planned,
+                    actual="raw pointer",
+                    message=f"Used raw pointer instead of planned `{planned}` for `{dec.c_construct}`.",
+                )
+            )
+
         if dec.ownership_mode == "borrowed":
             if "&" not in rust_code:
                 issues.append(
@@ -218,6 +299,18 @@ class MigrationValidator:
                         message=f"Planned mutable borrow `{planned}` for `{dec.c_construct}`, but no `&mut` found.",
                     )
                 )
+
+        # 3b. Explicit lifetime consistency (e.g. &'a T)
+        if re.search(r"&'[a-z_]+\b", planned) and not re.search(r"<'[a-z_]+|&'[a-z_]+\b", rust_code):
+            issues.append(
+                ValidationIssue(
+                    category="ownership_consistency",
+                    c_construct=dec.c_construct,
+                    expected=planned,
+                    actual="missing lifetime annotation",
+                    message=f"Planned explicit lifetime `{planned}` for `{dec.c_construct}`, but no lifetime annotation found.",
+                )
+            )
 
         # 4. Nullability consistency (Option<...>)
         if dec.nullable and "Option<" in planned:

@@ -26,6 +26,7 @@ class LLMClient:
     def __init__(self, provider: LLMProvider) -> None:
         self._provider = provider
         self.total_usage = TokenUsage()
+        self.models_used: list[str] = []
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "LLMClient":
@@ -59,6 +60,8 @@ class LLMClient:
         self.total_usage.prompt_tokens += response.usage.prompt_tokens
         self.total_usage.completion_tokens += response.usage.completion_tokens
         self.total_usage.total_tokens += response.usage.total_tokens
+        if response.model and response.model not in self.models_used:
+            self.models_used.append(response.model)
         return response
 
     def generate_structured(

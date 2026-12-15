@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import time
 from pathlib import Path
@@ -28,6 +29,52 @@ class CompilerAgent:
         self.execution_manager = execution_manager
         self.rustc_path = rustc_path
         self.cargo_path = cargo_path
+        self._env_cache: Optional[dict[str, str]] = None
+
+    def detect_environment(self) -> dict[str, str]:
+        """Detect rustc version and target host architecture once per CompilerAgent."""
+        if self._env_cache is not None:
+            return self._env_cache
+        outcome = self.execution_manager.run_command(
+            cmd=[self.rustc_path, "--version", "--verbose"],
+            cwd=Path.cwd(),
+            timeout_seconds=10,
+        )
+        info: dict[str, str] = {}
+        if outcome.executed and outcome.exit_code == 0:
+            lines = [ln.strip() for ln in outcome.stdout.splitlines() if ln.strip()]
+            if lines:
+                info["rustc_version"] = lines[0]
+            for ln in lines[1:]:
+                if ":" in ln:
+                    k, v = ln.split(":", 1)
+                    info[k.strip()] = v.strip()
+        self._env_cache = info
+        return info
+
+    @staticmethod
+    def validate_cargo_toml(cargo_project_dir: Path) -> list[str]:
+        """Validate Cargo.toml structure, edition, and dependency specifications."""
+        cargo_toml = cargo_project_dir / "Cargo.toml"
+        if not cargo_toml.exists():
+            return ["Missing Cargo.toml"]
+        text = cargo_toml.read_text(encoding="utf-8", errors="replace")
+        issues: list[str] = []
+        if "[package]" not in text:
+            issues.append("Cargo.toml missing `[package]` section.")
+        if not re.search(r'(?m)^name\s*=\s*"[^"]+"', text):
+            issues.append("Cargo.toml missing `name` field.")
+        if not re.search(r'(?m)^edition\s*=\s*"20(18|21|24)"', text):
+            issues.append("Cargo.toml missing valid Rust `edition` (2018/2021/2024).")
+        if "[dependencies]" in text:
+            dep_section = text.split("[dependencies]", 1)[1].split("[", 1)[0]
+            for raw_ln in dep_section.splitlines():
+                ln = raw_ln.strip()
+                if not ln or ln.startswith("#"):
+                    continue
+                if "=" not in ln:
+                    issues.append(f"Invalid dependency entry in Cargo.toml: `{ln}`")
+        return issues
 
     def compile_cargo(
         self,
@@ -46,8 +93,14 @@ class CompilerAgent:
 
         local_crate = workdir / crate_name
         if local_crate.exists():
-            shutil.rmtree(local_crate, ignore_errors=True)
-        shutil.copytree(cargo_project_dir, local_crate)
+            # Preserve target/ for incremental compilation while refreshing Cargo.toml and src/
+            shutil.copy2(cargo_project_dir / "Cargo.toml", local_crate / "Cargo.toml")
+            if (local_crate / "src").exists():
+                shutil.rmtree(local_crate / "src", ignore_errors=True)
+            if (cargo_project_dir / "src").exists():
+                shutil.copytree(cargo_project_dir / "src", local_crate / "src")
+        else:
+            shutil.copytree(cargo_project_dir, local_crate)
 
         cmd = [self.cargo_path, "build", "--message-format=json"]
         t0 = time.perf_counter()
@@ -60,7 +113,7 @@ class CompilerAgent:
                 errors=[CompilerError(type="toolchain_error", message=outcome.error_message)],
                 raw_stderr=outcome.stderr,
                 attempt=attempt,
-                compile_time_seconds=elapsed,
+                compile_time_seconds=None,
             )
 
         errors, warnings = self._parse_cargo_json(outcome.stdout)
@@ -86,6 +139,24 @@ class CompilerAgent:
             compile_time_seconds=elapsed,
         )
 
+    def run_clippy(self, cargo_project_dir: Path, workdir: Path) -> list[str]:
+        """Run `cargo clippy --message-format=json` when available to surface idiomatic Rust lints."""
+        if not (cargo_project_dir / "Cargo.toml").exists():
+            return []
+        local_crate = workdir / f"{cargo_project_dir.name}_clippy"
+        if local_crate.exists():
+            shutil.rmtree(local_crate, ignore_errors=True)
+        shutil.copytree(cargo_project_dir, local_crate)
+        outcome = self.execution_manager.run_command(
+            cmd=[self.cargo_path, "clippy", "--message-format=json", "--", "-W", "clippy::all"],
+            cwd=local_crate,
+            timeout_seconds=60,
+        )
+        if not outcome.executed:
+            return []
+        _, warnings = self._parse_cargo_json(outcome.stdout)
+        return warnings
+
     def _parse_cargo_json(self, stdout: str) -> tuple[list[CompilerError], list[str]]:
         """Extract compiler-message diagnostics from `cargo build --message-format=json`."""
         errors: list[CompilerError] = []
@@ -106,16 +177,23 @@ class CompilerAgent:
             code_obj = msg_obj.get("code")
             code = code_obj.get("code") if isinstance(code_obj, dict) else None
             spans = msg_obj.get("spans") or []
+            p_file = spans[0].get("file_name") if spans and isinstance(spans[0], dict) else None
             p_line = spans[0].get("line_start") if spans and isinstance(spans[0], dict) else None
             p_col = spans[0].get("column_start") if spans and isinstance(spans[0], dict) else None
             if level == "error":
+                err_type, exp_t, found_t, cause, fix = self._analyze_error_details(message, code, spans)
                 errors.append(
                     CompilerError(
-                        type=self._classify_error(message, code),
+                        type=err_type,
                         code=code,
                         message=message,
+                        file=p_file,
                         line=p_line,
                         column=p_col,
+                        expected_type=exp_t,
+                        found_type=found_t,
+                        root_cause=cause,
+                        suggested_fix=fix,
                     )
                 )
             elif level == "warning" and message:
@@ -162,7 +240,7 @@ class CompilerAgent:
                 errors=[CompilerError(type="toolchain_error", message=outcome.error_message)],
                 raw_stderr=outcome.stderr,
                 attempt=attempt,
-                compile_time_seconds=elapsed,
+                compile_time_seconds=None,
             )
 
         errors, warnings = self._parse_rustc_json(outcome.stderr)
@@ -180,6 +258,24 @@ class CompilerAgent:
             attempt=attempt,
             compile_time_seconds=elapsed,
         )
+
+    def run_clippy(self, cargo_project_dir: Path, workdir: Path) -> list[str]:
+        """Run `cargo clippy --message-format=json` when available to surface idiomatic Rust lints."""
+        if not (cargo_project_dir / "Cargo.toml").exists():
+            return []
+        local_crate = workdir / f"{cargo_project_dir.name}_clippy"
+        if local_crate.exists():
+            shutil.rmtree(local_crate, ignore_errors=True)
+        shutil.copytree(cargo_project_dir, local_crate)
+        outcome = self.execution_manager.run_command(
+            cmd=[self.cargo_path, "clippy", "--message-format=json", "--", "-W", "clippy::all"],
+            cwd=local_crate,
+            timeout_seconds=60,
+        )
+        if not outcome.executed:
+            return []
+        _, warnings = self._parse_cargo_json(outcome.stdout)
+        return warnings
 
     def _parse_rustc_json(self, stderr: str) -> tuple[list[CompilerError], list[str]]:
         """Parse newline-delimited JSON diagnostics emitted by rustc --error-format=json."""
@@ -201,21 +297,28 @@ class CompilerAgent:
             code = code_obj.get("code") if isinstance(code_obj, dict) else None
 
             spans = payload.get("spans") or []
+            primary_file = None
             primary_line = None
             primary_col = None
             if spans and isinstance(spans[0], dict):
+                primary_file = spans[0].get("file_name")
                 primary_line = spans[0].get("line_start")
                 primary_col = spans[0].get("column_start")
 
             if level == "error":
-                err_type = self._classify_error(message, code)
+                err_type, exp_t, found_t, cause, fix = self._analyze_error_details(message, code, spans)
                 errors.append(
                     CompilerError(
                         type=err_type,
                         code=code,
                         message=message,
+                        file=primary_file,
                         line=primary_line,
                         column=primary_col,
+                        expected_type=exp_t,
+                        found_type=found_t,
+                        root_cause=cause,
+                        suggested_fix=fix,
                     )
                 )
             elif level == "warning" and message:
@@ -223,12 +326,66 @@ class CompilerAgent:
 
         return errors, warnings
 
+    @classmethod
+    def _analyze_error_details(
+        cls, message: str, code: Optional[str], spans: list
+    ) -> tuple[str, Optional[str], Optional[str], str, str]:
+        """Extract expected/found types, root cause, and suggested fix from rustc JSON diagnostics."""
+        err_type = cls._classify_error(message, code)
+        expected_type: Optional[str] = None
+        found_type: Optional[str] = None
+
+        text_pool = [message] + [
+            str(sp.get("label", "")) for sp in spans if isinstance(sp, dict) and sp.get("label")
+        ]
+        for txt in text_pool:
+            m = re.search(r"expected\s+`([^`]+)`\s*,\s*found\s+`([^`]+)`", txt)
+            if m:
+                expected_type, found_type = m.group(1), m.group(2)
+                break
+
+        cause_map = {
+            "type_error": (
+                f"Type mismatch between `{expected_type or 'target'}` and `{found_type or 'expression'}`.",
+                "Add an explicit conversion (`as`, `try_into()`, `.cast()`, or `.parse()`) or align the variable/return type.",
+            ),
+            "missing_dependency": (
+                "Unresolved symbol, module path, or missing `use` import / crate dependency.",
+                "Import the required `std::...` path with `use` or add the crate to Cargo.toml.",
+            ),
+            "ownership_error": (
+                "Value was moved before a subsequent use.",
+                "Borrow by reference (`&T`/`&mut T`) instead of moving ownership, or clone if an independent copy is needed.",
+            ),
+            "borrowing_error": (
+                "Conflicting mutable/immutable borrows overlap in scope.",
+                "End the previous borrow before taking a new mutable/immutable borrow.",
+            ),
+            "lifetime_error": (
+                "Reference outlives the data it borrows (e.g., returning reference to a local variable) or lacks lifetime annotations.",
+                "Return an owned value (`T` or `Box<T>`) instead of a local reference, or add explicit `<'a>` lifetimes.",
+            ),
+            "syntax_error": (
+                "Rust syntax or delimiter mismatch.",
+                "Fix syntax tokens, semicolons, or braces near the reported line/column.",
+            ),
+        }
+        cause, fix = cause_map.get(err_type, (message, "Review compiler diagnostic and align types/lifetimes."))
+        return err_type, expected_type, found_type, cause, fix
+
     @staticmethod
     def _classify_error(message: str, code: Optional[str]) -> str:
         msg = message.lower()
         if "linker" in msg and "not found" in msg:
             return "toolchain_error"
-        if "mismatched types" in msg or code == "E0308":
+        if (
+            "lifetime" in msg
+            or "does not live long enough" in msg
+            or "cannot return reference to local variable" in msg
+            or code in {"E0106", "E0515", "E0597", "E0716"}
+        ):
+            return "lifetime_error"
+        if "mismatched types" in msg or "expected" in msg and "found" in msg or code == "E0308":
             return "type_error"
         if "borrow" in msg or "borrowed" in msg or code in {"E0499", "E0502", "E0505", "E0506"}:
             return "borrowing_error"

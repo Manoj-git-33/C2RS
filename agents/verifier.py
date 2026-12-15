@@ -99,6 +99,7 @@ class VerifierAgent:
             return VerificationResult(
                 status=VerificationStatus.COMPILATION_FAILED,
                 verification_level=None,
+                behaviour_classification="MIGRATION_FAILED",
                 checklist=checklist,
                 summary="Generated Rust code failed to compile within the retry limit.",
                 memory_safety_notes=memory_notes,
@@ -170,12 +171,32 @@ class VerifierAgent:
                 formal_equivalence_claimed=False,
             )
 
+        safer_count = sum(1 for r in test_suite.results if r.equivalence_classification == "SAFER_BEHAVIOUR")
+        ub_excl_count = sum(1 for r in test_suite.results if r.equivalence_classification == "UB_EXCLUDED")
+        unverified_notes: list[str] = []
+        if safer_count:
+            unverified_notes.append(
+                f"{safer_count} test(s) used invalid/UB C input; Rust handled them safely (SAFER_BEHAVIOUR, not C-equivalent)."
+            )
+        if ub_excl_count:
+            unverified_notes.append(
+                f"{ub_excl_count} test(s) triggered C undefined behaviour (e.g. signed overflow) and are excluded as equivalence oracles."
+            )
+
         has_edge_coverage = (
             test_suite.total_tests >= 2
             and not test_suite.testing_limitations
             and not test_suite.nondeterministic_detected
         )
         edge_status = "PASS" if has_edge_coverage else "PARTIAL"
+        if edge_status == "PARTIAL":
+            unverified_notes.extend(test_suite.testing_limitations)
+
+        beh_class = (
+            "VERIFIED_WITH_SAFETY_IMPROVEMENTS"
+            if (safer_count > 0 or ub_excl_count > 0 or resolved_ub)
+            else "BEHAVIOUR_PRESERVING"
+        )
 
         checklist = VerificationChecklist(
             compilation="PASS",
@@ -196,6 +217,8 @@ class VerifierAgent:
             return VerificationResult(
                 status=VerificationStatus.NEEDS_MANUAL_REVIEW,
                 verification_level=level,
+                behaviour_classification=beh_class,  # type: ignore[arg-type]
+                unverified_notes=unverified_notes,
                 checklist=checklist,
                 summary=(
                     f"All {test_suite.total_tests} tests passed, but manual review is required "
@@ -221,6 +244,8 @@ class VerifierAgent:
         return VerificationResult(
             status=VerificationStatus.VERIFIED,
             verification_level=level,
+            behaviour_classification=beh_class,  # type: ignore[arg-type]
+            unverified_notes=unverified_notes,
             checklist=checklist,
             summary=(
                 f"Rust compiled cleanly and passed {test_suite.passed_tests}/{test_suite.total_tests} "

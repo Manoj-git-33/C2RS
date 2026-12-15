@@ -15,6 +15,7 @@ from agents.tester import TesterAgent
 from agents.verifier import VerifierAgent
 from config.settings import Settings
 from core.c2rust_transpiler import C2RustResult, C2RustTranspiler
+from core.error_tracker import build_agent_error
 from core.execution_manager import ExecutionManager
 from core.llm_client import LLMClient
 from core.migration_validator import MigrationValidator
@@ -126,6 +127,17 @@ class OrchestratorAgent:
         c2rust_result: Optional[C2RustResult] = None
         baseline_engine_used: Optional[str] = None
         validation_passed = True
+        current_stage = "c_analysis"
+        stage_names = {
+            0: "baseline_transpiler",
+            1: "c_analysis",
+            2: "migration_planning",
+            3: "rust_generation",
+            4: "compilation",
+            5: "automated_testing",
+            6: "verification",
+            7: "report_generation",
+        }
 
         try:
             # Stage 0 (Optional Hybrid): C2Rust via WSL, or Native Windows libclang transpiler
@@ -221,6 +233,7 @@ class OrchestratorAgent:
             self._emit(4, 7, "Compiling Rust...")
             self.state_manager.transition(record, MigrationState.COMPILING)
             max_attempts = 1 + self.settings.max_compile_retries
+            prev_err_sig: Optional[str] = None
             for attempt in range(1, max_attempts + 1):
                 record.compile_attempts = attempt
                 compilation = self.compiler.compile(rust_path, workdir=workdir, attempt=attempt)
@@ -246,6 +259,10 @@ class OrchestratorAgent:
                 if all(e.type in ("toolchain_error", "io_error") for e in compilation.errors):
                     logger.warning("Toolchain/IO error detected; skipping LLM code repair.")
                     break
+                if prev_err_sig is not None and err_summary == prev_err_sig:
+                    logger.warning("Repeated identical compiler error on attempt %d; stopping repair loop.", attempt)
+                    break
+                prev_err_sig = err_summary
                 if attempt < max_attempts:
                     generated = self.migrator.fix_compilation_errors(
                         c_file_path=c_file_path,
@@ -358,6 +375,22 @@ class OrchestratorAgent:
                 test_suite=test_suite,
             )
             record.verification_status = verification.status
+            record.llm_models_used = list(self.llm_client.models_used)
+
+            if not compilation.compiled:
+                for idx, cerr in enumerate(compilation.errors, start=1):
+                    record.structured_errors.append(
+                        build_agent_error(
+                            stage="compilation",
+                            err=cerr.message,
+                            index=idx,
+                            category=cerr.type,
+                            file=cerr.file or (Path(record.rust_path).name if record.rust_path else None),
+                            line=cerr.line,
+                            condition=f"Rust compilation stopped after {compilation.attempt} attempt(s)",
+                            suggested_action=cerr.suggested_fix,
+                        )
+                    )
 
             if verification.status == VerificationStatus.VERIFIED:
                 self.state_manager.transition(record, MigrationState.COMPLETED)
@@ -371,7 +404,18 @@ class OrchestratorAgent:
 
         except Exception as exc:  # noqa: BLE001
             logger.exception("Migration failed for %s: %s", c_file_path.name, exc)
-            record.error_message = str(exc)
+            err_detail = build_agent_error(
+                stage=current_stage,
+                err=exc,
+                index=len(record.structured_errors) + 1,
+                condition=f"Stopped in `{current_stage}` while processing `{c_file_path.name}`",
+            )
+            record.structured_errors.append(err_detail)
+            record.error_message = (
+                f"[{err_detail.error_id}] {err_detail.file or c_file_path.name}"
+                f"{f':{err_detail.line}' if err_detail.line else ''} "
+                f"({err_detail.function_name or err_detail.stage}): {err_detail.message}"
+            )
             self.state_manager.transition(record, MigrationState.FAILED)
         finally:
             self._emit(7, 7, "Generating report...")

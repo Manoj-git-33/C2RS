@@ -71,10 +71,27 @@ class MigrationAgent:
             "    buf.pop_front()\n"
             "}\n"
             "```\n"
+            "   CRITICAL: Inside `for`/`while` input loops, NEVER use `if let Some(tok) = next_token(...) { if let Ok(v) = tok.parse() { i += 1; } }` without an `else` branch — that causes an INFINITE LOOP on EOF or non-numeric input! Always use `match next_token(...).and_then(|s| s.parse().ok()) { Some(v) => { ... }, None => { eprintln!(\"Invalid or insufficient input\"); std::process::exit(1); } }` (or `break` if the C code ignores EOF).\n"
             "4. Follow `plan.decision_table` and `plan.ub_safety_plan` strictly for all type, array, string (`char *`), pointer, "
             "and `malloc`/`free` representations. If `plan.ub_safety_plan` flags out-of-bounds `array_access`, use `.get()`/`.get_mut()`; "
-            "if it flags `integer_overflow`, use `checked_*`/`wrapping_*`; if it flags `division`, guard against zero. "
-            "Avoid `unsafe` blocks unless strictly necessary and justified in the plan.\n"
+            "if it flags `integer_overflow`, use `checked_*`/`wrapping_*`; if it flags `division`, guard against zero.\n"
+            "   - Pointer & Memory Safety: convert non-owning C pointers to `&T`/`&mut T`/`&[T]`/`&mut [T]` (or `Option<&T>`/`Option<&mut T>` if nullable); "
+            "convert `malloc`/`calloc`/`realloc` to `Box::new`/`vec![...]`/`Vec::with_capacity` with no manual `free`; "
+            "use explicit lifetimes (e.g., `<'a>`) when returning references derived from borrowed inputs, or return owned `T`/`Box<T>` if escaping local scope; "
+            "NEVER emit `*mut`/`*const` raw pointers or `unsafe` blocks when safe references or owned types suffice.\n"
+            "   - Data Type & ABI Accuracy: follow `analysis.type_profile.target_info` (`long_bits`, `char_signed`, `data_model`) "
+            "so `long`/`unsigned long` match the C target width (`i32`/`u32` on LLP64/ILP32, `i64`/`u64` on LP64); "
+            "preserve signed vs unsigned types (`u32`, `u64`, `u16`, `u8`) and unsigned wrapping arithmetic (`wrapping_add` etc.); "
+            "preserve `f32` (`float`) vs `f64` (`double`) precision and C promotion rules; distinguish `char` scalar (`i8`/`u8` or `b'A'`) "
+            "from null-terminated `char[]`/`char*` strings; map `void*` to safe abstractions or `*mut std::ffi::c_void` / `.cast()`.\n"
+            "   - Idiomatic Rust & Ownership: use expression-based returns (omit trailing `return` on final expressions), "
+            "omit `mut` on variables that are never mutated, avoid unnecessary `.clone()`, use `Option<T>`/`Result<T, E>` "
+            "for recoverable errors (while preserving exact C error codes/outputs where callers expect them), and never duplicate helper functions.\n"
+            "   - Function Signatures & Nested Structures: preserve C function names, parameter types, and return types; "
+            "migrate functions in `plan.dependency_migration_order` (callees/shared types before callers); "
+            "define `enum`/`struct`/`union` types in dependency order (using `Option<Box<Self>>` for recursive nodes, and `#[repr(C)]` / `extern \"C\"` "
+            "when C ABI layout or FFI callbacks are required). Document any unavoidable `unsafe` block with a `// SAFETY: ...` comment.\n"
+            "   - Minimal Necessary Changes: do NOT invent extra helper abstractions or alter simple functions unnecessarily.\n"
             "5. Format the Rust code cleanly across multiple lines with 4-space indentation "
             "(never put the entire program on a single line). Output ONLY valid Rust code in "
             "the `rust_code` field (no markdown fences).\n\n"
@@ -111,11 +128,21 @@ class MigrationAgent:
         current_rust = rust_path.read_text(encoding="utf-8", errors="replace")
         c_source = c_file_path.read_text(encoding="utf-8", errors="replace")
         history_text = self._format_repair_history(repair_history)
+        diagnostics_summary = "\n".join(
+            f"- [{e.type}{f'/{e.code}' if e.code else ''}] {e.file or rust_path.name}:{e.line or '?'}:{e.column or '?'} "
+            f"{e.message}"
+            + (f" | expected={e.expected_type}, found={e.found_type}" if e.expected_type or e.found_type else "")
+            + (f" | root_cause={e.root_cause}" if e.root_cause else "")
+            + (f" | fix={e.suggested_fix}" if e.suggested_fix else "")
+            for e in compilation_result.errors
+        ) or "- See raw stderr"
 
         prompt = (
-            "The generated Rust code failed to compile. Fix all compiler errors while preserving "
-            "exact behavioral equivalence with the original C program.\n\n"
-            f"Compiler Errors:\n{compilation_result.model_dump_json(indent=2)}\n\n"
+            "The generated Rust code failed to compile. Fix ONLY the failing lines/functions based on the "
+            "compiler root-cause diagnostics below, preserving all already-correct functions and exact "
+            "behavioral equivalence with the original C program.\n\n"
+            f"Root-Cause Diagnostics:\n{diagnostics_summary}\n\n"
+            f"Compiler Errors (JSON):\n{compilation_result.model_dump_json(indent=2)}\n\n"
             f"Repair History:\n{history_text}\n\n"
             f"Current Rust Code:\n```rust\n{current_rust}\n```\n\n"
             f"Migration Plan:\n{plan.model_dump_json(indent=2)}\n\n"

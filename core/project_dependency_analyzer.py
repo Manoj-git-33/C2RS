@@ -24,6 +24,7 @@ class ProjectDependencyGraph(BaseModel):
     type_definitions: dict[str, str] = Field(default_factory=dict)
     type_dependencies: dict[str, list[str]] = Field(default_factory=dict)
     global_variables: list[str] = Field(default_factory=list)
+    duplicate_declarations: list[str] = Field(default_factory=list)
     circular_dependencies: list[list[str]] = Field(default_factory=list)
     module_order: list[str] = Field(default_factory=list)
     cargo_dependencies: list[str] = Field(default_factory=list)
@@ -120,6 +121,25 @@ class ProjectDependencyAnalyzer:
             if calls_from_file:
                 cross_calls[report.file] = calls_from_file
 
+        # Detect duplicate/conflicting header declarations
+        decl_sigs: dict[str, tuple[str, str]] = {}
+        duplicate_decls: list[str] = []
+        for h_path in h_files:
+            htext = h_path.read_text(encoding="utf-8", errors="replace")
+            for match in re.finditer(
+                r"^\s*(?:extern\s+)?([A-Za-z_][A-Za-z0-9_\s\*]+?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;]*)\)\s*;",
+                htext,
+                re.MULTILINE,
+            ):
+                sig = f"{' '.join(match.group(1).split())}({ ' '.join(match.group(3).split()) })"
+                fname = match.group(2)
+                if fname in decl_sigs and decl_sigs[fname][0] != sig:
+                    duplicate_decls.append(
+                        f"Conflicting declaration of `{fname}` in {h_path.name} vs {decl_sigs[fname][1]}"
+                    )
+                else:
+                    decl_sigs[fname] = (sig, h_path.name)
+
         # Detect circular dependencies across both #include graph and module call graph
         cycles = self._find_cycles({k: set(v) for k, v in local_includes.items()})
         cycles.extend(self._find_cycles(module_edges))
@@ -140,6 +160,7 @@ class ProjectDependencyAnalyzer:
             type_definitions=type_definitions,
             type_dependencies=type_deps,
             global_variables=sorted(global_vars),
+            duplicate_declarations=duplicate_decls,
             circular_dependencies=cycles,
             module_order=module_order,
             cargo_dependencies=[],

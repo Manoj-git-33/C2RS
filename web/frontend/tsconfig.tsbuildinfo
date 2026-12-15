@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/layouts/applayout.tsx","./src/pages/dashboardpage.tsx","./src/pages/historypage.tsx","./src/pages/newmigrationpage.tsx","./src/pages/settingspage.tsx","./src/pages/studiopage.tsx","./src/pages/workspacepage.tsx","./src/services/api.ts","./src/types/c2rs.ts"],"version":"5.6.3"}

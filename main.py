@@ -9,10 +9,12 @@ from pathlib import Path
 from agents.orchestrator import MigrationSummary, OrchestratorAgent
 from config.settings import Settings, configure_logging
 from core.file_manager import FileManager
+from core.interactive_c_corrector import InteractiveCCorrector
 from core.project_migrator import ProjectMigrationSummary, ProjectMigrator
 from core.providers.base_provider import LLMProviderError
 from core.regression_runner import RegressionRunner
 
+from core.environment_check import run_environment_check
 
 def print_banner() -> None:
     print("========================================")
@@ -65,6 +67,14 @@ def _print_branch_coverage(test_suite: object) -> None:
             print(f"    - {item}")
 
 
+def _format_compile_time(compiled: bool, seconds: float | None, tool: str) -> str:
+    if compiled and seconds is not None:
+        return f"{seconds:.4f}s"
+    if seconds is not None:
+        return f"FAILED ({seconds:.4f}s)"
+    return f"FAILED ({tool} not found / not run)"
+
+
 def print_summary(summary: MigrationSummary) -> None:
     rec = summary.record
     comp_status = "SUCCESS" if summary.compilation and summary.compilation.compiled else "FAILED"
@@ -80,15 +90,15 @@ def print_summary(summary: MigrationSummary) -> None:
         else rec.state.value
     )
 
-    c_time = (
-        f"{summary.test_suite.c_compile_time_seconds:.4f}s"
-        if summary.test_suite and summary.test_suite.c_compile_time_seconds is not None
-        else "N/A"
+    c_time = _format_compile_time(
+        bool(summary.test_suite and summary.test_suite.c_compiled),
+        summary.test_suite.c_compile_time_seconds if summary.test_suite else None,
+        "gcc",
     )
-    rust_time = (
-        f"{summary.compilation.compile_time_seconds:.4f}s"
-        if summary.compilation and summary.compilation.compile_time_seconds is not None
-        else "N/A"
+    rust_time = _format_compile_time(
+        bool(summary.compilation and summary.compilation.compiled),
+        summary.compilation.compile_time_seconds if summary.compilation else None,
+        "rustc",
     )
 
     print()
@@ -135,6 +145,14 @@ def print_summary(summary: MigrationSummary) -> None:
             f"{e.stage}#{e.attempt}:{e.outcome}" for e in rec.repair_history
         )
         print(f"Repair History: {history_str}")
+    if rec.llm_models_used:
+        print(f"LLM Models Used: {', '.join(rec.llm_models_used)}")
+    if summary.verification and getattr(summary.verification, "behaviour_classification", None):
+        print(f"Migration Classification: {summary.verification.behaviour_classification}")
+    if summary.verification and getattr(summary.verification, "unverified_notes", None):
+        print("Verification Notes:")
+        for note in summary.verification.unverified_notes:
+            print(f"  - {note}")
     print()
     if summary.md_report_path:
         print(f"Report: {summary.md_report_path}")
@@ -156,7 +174,13 @@ def print_summary(summary: MigrationSummary) -> None:
         print("C vs RUST I/O COMPARISON")
         print("========================================")
         for i, res in enumerate(summary.test_suite.results, start=1):
-            status = "PASS" if res.behaviourally_equivalent else "FAIL"
+            eq_cls = getattr(res, "equivalence_classification", None)
+            if eq_cls == "SAFER_BEHAVIOUR":
+                status = "SAFER_BEHAVIOUR (C UB; Rust handled safely)"
+            elif eq_cls == "UB_EXCLUDED":
+                status = "UB_EXCLUDED (C UB; not an equivalence oracle)"
+            else:
+                status = "PASS" if res.behaviourally_equivalent else "FAIL"
             print()
             print(f"[Test {i}/{len(summary.test_suite.results)}] {res.test_case.name} ({res.test_case.category}) -> {status}")
             print("----------------------------------------")
@@ -190,6 +214,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Migrate a specific .c file directly.",
     )
     parser.add_argument(
+        "--correct",
+        type=Path,
+        default=None,
+        help="Run interactive C error detection and user-guided correction before migration.",
+    )
+    parser.add_argument(
         "--project",
         type=Path,
         default=None,
@@ -206,15 +236,15 @@ def build_parser() -> argparse.ArgumentParser:
 def print_project_summary(summary: ProjectMigrationSummary) -> None:
     comp_ok = bool(summary.compilation and summary.compilation.compiled)
     ver_str = summary.verification.status.value if summary.verification else "FAILED"
-    c_time = (
-        f"{summary.test_suite.c_compile_time_seconds:.4f}s"
-        if summary.test_suite and summary.test_suite.c_compile_time_seconds is not None
-        else "N/A"
+    c_time = _format_compile_time(
+        bool(summary.test_suite and summary.test_suite.c_compiled),
+        summary.test_suite.c_compile_time_seconds if summary.test_suite else None,
+        "gcc",
     )
-    rust_time = (
-        f"{summary.compilation.compile_time_seconds:.4f}s"
-        if summary.compilation and summary.compilation.compile_time_seconds is not None
-        else "N/A"
+    rust_time = _format_compile_time(
+        comp_ok,
+        summary.compilation.compile_time_seconds if summary.compilation else None,
+        "cargo",
     )
     tests_str = (
         f"{summary.test_suite.passed_tests}/{summary.test_suite.total_tests} PASSED"
@@ -256,7 +286,13 @@ def print_project_summary(summary: ProjectMigrationSummary) -> None:
         print("C vs RUST I/O COMPARISON")
         print("========================================")
         for i, res in enumerate(summary.test_suite.results, start=1):
-            status = "PASS" if res.behaviourally_equivalent else "FAIL"
+            eq_cls = getattr(res, "equivalence_classification", None)
+            if eq_cls == "SAFER_BEHAVIOUR":
+                status = "SAFER_BEHAVIOUR (C UB; Rust handled safely)"
+            elif eq_cls == "UB_EXCLUDED":
+                status = "UB_EXCLUDED (C UB; not an equivalence oracle)"
+            else:
+                status = "PASS" if res.behaviourally_equivalent else "FAIL"
             print()
             print(f"[Test {i}/{len(summary.test_suite.results)}] {res.test_case.name} ({res.test_case.category}) -> {status}")
             print("----------------------------------------")
@@ -270,6 +306,7 @@ def print_project_summary(summary: ProjectMigrationSummary) -> None:
     print()
 
 
+
 def main() -> int:
     args = build_parser().parse_args()
     settings = Settings()
@@ -277,6 +314,32 @@ def main() -> int:
     settings.ensure_directories()
 
     print_banner()
+
+    # Stage 0: Environment Preflight Check
+    print("[0/7] Checking C2RS environment...")
+
+    environment_ready = run_environment_check(
+        settings=settings,
+        require_cargo=args.project is not None,
+    )
+
+    if not environment_ready:
+        print("C2RS startup aborted. Install or configure the missing tools.")
+        return 2
+
+    print("[0/7] Environment check passed. Starting migration...\n")
+
+    try:
+        orchestrator = OrchestratorAgent(
+            settings=settings,
+            progress_callback=print_progress,
+        )
+    except LLMProviderError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 1
+
+    # Keep the remaining existing main() code unchanged.
+
 
     try:
         orchestrator = OrchestratorAgent(
@@ -318,6 +381,33 @@ def main() -> int:
             and proj_summary.verification.status.value == "VERIFIED"
         )
         return 0 if ok else 1
+
+    if args.correct is not None:
+        target = args.correct.resolve()
+        if not target.exists() or target.suffix.lower() != ".c":
+            print(f"Invalid C source file: {target}", file=sys.stderr)
+            return 1
+        print(f"Interactive C Error Detection & Correction: {target.name}\n")
+        corrector = InteractiveCCorrector(
+            execution_manager=orchestrator.execution_manager,
+            llm_client=orchestrator.llm_client,
+            gcc_path=settings.gcc_path,
+        )
+        corr_report = corrector.run_session(target)
+        print("\n========================================")
+        print(f"C CORRECTION STATUS: {corr_report.final_status}")
+        print(f"Issues Detected: {corr_report.total_issues_detected} | Corrected: {corr_report.issues_corrected} | Remaining: {corr_report.issues_remaining} | Skipped: {corr_report.issues_skipped}")
+        print(f"Working Copy: {corr_report.working_copy_path}")
+        print(f"Reason: {corr_report.final_reason}")
+        print("========================================")
+        if corr_report.final_status in ("READY_FOR_MIGRATION", "READY_WITH_ACKNOWLEDGED_WARNINGS"):
+            proceed = input("\nProceed to migrate the corrected C file to Rust? (y/n): ").strip().lower()
+            if proceed in ("y", "yes"):
+                summary = orchestrator.migrate_file(Path(corr_report.working_copy_path))
+                print_summary(summary)
+                return 0 if summary.record.state.value == "COMPLETED" else 1
+            return 0
+        return 1
 
     if args.file is not None:
         target = args.file.resolve()

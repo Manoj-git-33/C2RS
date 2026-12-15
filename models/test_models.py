@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +17,8 @@ class TestCase(BaseModel):
     stdin_data: str = ""
     args: list[str] = Field(default_factory=list)
     description: str = ""
+    is_ub_or_invalid_c: bool = False
+    float_tolerance: Optional[float] = None
 
 
 class ExecutionOutcome(BaseModel):
@@ -42,6 +44,9 @@ class TestCaseResult(BaseModel):
     output_equivalent: bool = False
     exit_code_equivalent: bool = False
     behaviourally_equivalent: bool = False
+    equivalence_classification: Literal[
+        "BEHAVIOUR_PRESERVED", "SAFER_BEHAVIOUR", "UB_EXCLUDED", "MISMATCH"
+    ] = "BEHAVIOUR_PRESERVED"
     differences: list[str] = Field(default_factory=list)
 
 
@@ -82,5 +87,7 @@ class TestSuiteResult(BaseModel):
     nondeterministic_detected: bool = False
     categories_covered: list[str] = Field(default_factory=list)
     branch_coverage: Optional[BranchCoverageReport] = None
+    fuzz_tests_run: int = 0
+    fuzz_failures_saved: list[str] = Field(default_factory=list)
     testing_limitations: list[str] = Field(default_factory=list)
     results: list[TestCaseResult] = Field(default_factory=list)

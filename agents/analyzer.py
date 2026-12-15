@@ -44,12 +44,14 @@ class AnalyzerAgent:
         if self.llm_client is not None:
             source_code = c_file_path.read_text(encoding="utf-8", errors="replace")
             prompt = (
-                "Analyze this C program and its Clang AST summary.\n"
-                "Do not translate it to Rust yet. Summarize what the program does, "
-                "its error-handling behavior, and any subtle C-to-Rust migration risks "
-                "(e.g., integer overflow, division by zero, scanf EOF/buffer behavior, "
-                "pointer aliasing, or unsupported constructs).\n\n"
-                f"AST Summary:\n{report.model_dump_json(indent=2)}\n\n"
+                "Analyze this C program and its Clang AST + Semantic/CFG/Data-Flow summary.\n"
+                "Do not translate it to Rust yet. Clearly explain:\n"
+                "1. What the program does (overall logic and execution flow).\n"
+                "2. How data moves between variables and functions.\n"
+                "3. How functions interact and what side effects each function produces.\n"
+                "4. Any subtle C-to-Rust migration risks (integer overflow, division by zero, "
+                "scanf EOF/buffer behavior, pointer aliasing, or unsupported constructs).\n\n"
+                f"AST & Semantic Summary:\n{report.model_dump_json(indent=2)}\n\n"
                 f"C Source ({report.file}):\n```c\n{source_code}\n```"
             )
             try:

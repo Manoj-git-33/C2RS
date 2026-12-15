@@ -1,6 +1,7 @@
+use std::collections::VecDeque;
 use std::io::{self, Write};
 
-fn next_token(buf: &mut std::collections::VecDeque<String>) -> Option<String> {
+fn next_token(buf: &mut VecDeque<String>) -> Option<String> {
     while buf.is_empty() {
         let mut line = String::new();
         if io::stdin().read_line(&mut line).ok()? == 0 {
@@ -12,33 +13,25 @@ fn next_token(buf: &mut std::collections::VecDeque<String>) -> Option<String> {
 }
 
 fn main() {
-    let mut token_buffer = std::collections::VecDeque::new();
+    let mut token_buf = VecDeque::new();
 
     print!("Enter first number: ");
-    io::stdout().flush().unwrap();
-
-    let a: i32 = match next_token(&mut token_buffer).and_then(|s| s.parse().ok()) {
+    let _ = io::stdout().flush();
+    let a: i32 = match next_token(&mut token_buf).and_then(|s| s.parse().ok()) {
         Some(val) => val,
-        None => {
-            eprintln!("Error reading first number");
-            std::process::exit(1);
-        }
+        None => 0,
     };
 
     print!("Enter second number: ");
-    io::stdout().flush().unwrap();
-
-    let b: i32 = match next_token(&mut token_buffer).and_then(|s| s.parse().ok()) {
+    let _ = io::stdout().flush();
+    let b: i32 = match next_token(&mut token_buf).and_then(|s| s.parse().ok()) {
         Some(val) => val,
-        None => {
-            eprintln!("Error reading second number");
-            std::process::exit(1);
-        }
+        None => 0,
     };
 
-    println!("Addition = {}", a + b);
-    println!("Subtraction = {}", a - b);
-    println!("Multiplication = {}", a * b);
+    println!("Addition = {}", a.wrapping_add(b));
+    println!("Subtraction = {}", a.wrapping_sub(b));
+    println!("Multiplication = {}", a.wrapping_mul(b));
 
     if b != 0 {
         println!("Division = {}", a / b);

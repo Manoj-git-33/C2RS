@@ -160,6 +160,8 @@ def test_tester_category_coverage_fallback(tmp_path: Path) -> None:
     arr_cases = tester.generate_test_cases(arr_c, parser.parse_file(arr_c))
     arr_cats = {c.category for c in arr_cases}
     assert {"arrays", "boundary_testing", "arithmetic", "control_flow", "invalid_inputs"}.issubset(arr_cats)
+    arr_names = {c.name for c in arr_cases}
+    assert {"insufficient_input", "invalid_element"}.issubset(arr_names)
 
     # CLI argv C file -> generates args-based cases
     argv_c = tmp_path / "cli_prog.c"
@@ -167,3 +169,72 @@ def test_tester_category_coverage_fallback(tmp_path: Path) -> None:
     argv_cases = tester.generate_test_cases(argv_c, parser.parse_file(argv_c))
     assert any(c.args for c in argv_cases)
     assert any(c.category == "boundary_testing" for c in argv_cases)
+
+
+def test_tester_invalid_input_ub_guard_float_tolerance_and_boundaries(tmp_path: Path) -> None:
+    tester = TesterAgent(execution_manager=ExecutionManager(tmp_path), llm_client=None)
+
+    # 1. Invalid/error input marked as C UB still checks Rust executed safely without crashing
+    ub_tc = TestCase(name="invalid_input", category="invalid_inputs", stdin_data="abc\n", is_ub_or_invalid_c=True)
+    res = tester._compare_outcomes(
+        ub_tc,
+        ExecutionOutcome(executed=True, stdout="32767\n", exit_code=0),
+        ExecutionOutcome(executed=True, stdout="Invalid input\n", exit_code=0),
+    )
+    assert res.behaviourally_equivalent is True
+
+    # 2. Floating-point tolerance comparison
+    flt_tc = TestCase(name="float_cmp", category="arithmetic", float_tolerance=1e-4)
+    res_flt = tester._compare_outcomes(
+        flt_tc,
+        ExecutionOutcome(executed=True, stdout="Result = 3.14159\n", exit_code=0),
+        ExecutionOutcome(executed=True, stdout="Result = 3.14160\n", exit_code=0),
+    )
+    assert res_flt.output_equivalent is True
+    assert res_flt.behaviourally_equivalent is True
+
+    # 3. Fallback test suite for unchecked scanf still includes invalid_input, empty_input, and int32 boundaries
+    parser = ClangParser()
+    calc_c = Path(__file__).resolve().parent.parent / "examples" / "basic" / "calculator.c"
+    calc_cases = tester.generate_test_cases(calc_c, parser.parse_file(calc_c))
+    names = {c.name for c in calc_cases}
+    assert {"invalid_input", "empty_input", "int32_boundaries"}.issubset(names)
+
+
+def test_safer_behaviour_ub_excluded_and_verifier_classification(tmp_path: Path) -> None:
+    tester = TesterAgent(execution_manager=ExecutionManager(tmp_path), llm_client=None)
+
+    # 1. Invalid C input with garbage output vs safe Rust -> SAFER_BEHAVIOUR
+    safer_tc = TestCase(name="invalid_input_error", category="invalid_inputs", stdin_data="abc\n", is_ub_or_invalid_c=True)
+    safer_res = tester._compare_outcomes(
+        safer_tc,
+        ExecutionOutcome(executed=True, stdout="Addition = 229037846\n", exit_code=0),
+        ExecutionOutcome(executed=True, stdout="Addition = 0\n", exit_code=0),
+    )
+    assert safer_res.equivalence_classification == "SAFER_BEHAVIOUR"
+    assert safer_res.output_equivalent is False
+
+    # 2. Signed overflow UB in C -> UB_EXCLUDED (not counted as equivalence proof)
+    ovf_tc = TestCase(name="arithmetic_overflow_case", category="arithmetic", stdin_data="2147483647\n1\n", is_ub_or_invalid_c=True)
+    ovf_res = tester._compare_outcomes(
+        ovf_tc,
+        ExecutionOutcome(executed=True, stdout="Addition = -2147483648\n", exit_code=0),
+        ExecutionOutcome(executed=True, stdout="Addition = -2147483648\n", exit_code=0),
+    )
+    assert ovf_res.equivalence_classification == "UB_EXCLUDED"
+
+    # 3. Verifier classifies migration as VERIFIED_WITH_SAFETY_IMPROVEMENTS and records unverified_notes
+    analysis, plan, generated = _base_inputs()
+    comp = CompilationResult(compiled=True)
+    suite = TestSuiteResult(
+        c_compiled=True,
+        rust_compiled=True,
+        total_tests=2,
+        passed_tests=2,
+        failed_tests=0,
+        testing_limitations=["Unchecked scanf excluded from equivalence checks."],
+        results=[safer_res, ovf_res],
+    )
+    ver = VerifierAgent().verify(analysis, plan, generated, comp, suite)
+    assert ver.behaviour_classification == "VERIFIED_WITH_SAFETY_IMPROVEMENTS"
+    assert len(ver.unverified_notes) >= 2

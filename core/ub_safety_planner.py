@@ -36,6 +36,11 @@ UB_STRATEGY_MAP: dict[str, tuple[str, str, str]] = {
         "Box<|Box::new|Vec<|vec!\\[",
         "Double-free is eliminated by Rust single-owner Drop semantics.",
     ),
+    "memory_leak": (
+        "Replace manual `malloc`/`calloc`/`realloc` with RAII-managed `Box<T>` or `Vec<T>`.",
+        "Box<|Box::new|Vec<|vec!\\[",
+        "Memory leaks from missing `free()` calls are prevented by Rust automatic Drop.",
+    ),
     "uninitialized_variables": (
         "Initialize all variables explicitly before reading.",
         "let ",
@@ -75,10 +80,16 @@ def build_ub_safety_plan(ub_report: UBAnalysisReport) -> tuple[str, list[UBSafet
             finding.category,
             ("Apply safe Rust checks.", "", "Safe Rust prevents C undefined behaviour."),
         )
+        repair_type = (
+            "behaviour_changing"
+            if finding.category in {"integer_overflow", "division", "array_access", "null_pointers", "shift_operations"}
+            else "behaviour_preserving"
+        )
         decisions.append(
             UBSafetyDecision(
                 ub_category=finding.category,
                 severity=finding.severity,
+                repair_type=repair_type,  # type: ignore[arg-type]
                 line=finding.line,
                 rust_strategy=strategy,
                 required_pattern_hint=hint,

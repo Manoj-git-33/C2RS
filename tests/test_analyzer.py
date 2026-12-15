@@ -117,3 +117,92 @@ def test_advanced_type_and_data_structure_analysis(tmp_path: Path) -> None:
     assert any("status" in v for v in tp.volatile_qualifiers)
     assert any("limit" in c for c in tp.const_qualifiers)
     assert any(it.bit_width == 32 and not it.signed and it.suggested_rust_type == "u32" for it in tp.integer_types)
+
+
+def test_semantic_cfg_dataflow_alias_side_effects_and_call_graph(tmp_path: Path) -> None:
+    c_file = tmp_path / "semantic_demo.c"
+    c_file.write_text(
+        "int g_total = 0;\n"
+        "int pure_add(int a, int b) { return a + b; }\n"
+        "void bump(int *target, int delta) {\n"
+        "    *target += delta;\n"
+        "    g_total += delta;\n"
+        "}\n"
+        "int main() {\n"
+        "    int x = 10;\n"
+        "    int *p = &x;\n"
+        "    *p = 20;\n"
+        "    for (int i = 0; i < 3; i++) {\n"
+        "        bump(&x, pure_add(i, 1));\n"
+        "    }\n"
+        "    return x;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    report = ClangParser().parse_file(c_file)
+    sp = report.semantic_profile
+
+    # Side effects: pure_add is pure; bump mutates pointer param `target` and global `g_total`
+    se_map = {se.function_name: se for se in sp.side_effects}
+    assert se_map["pure_add"].is_pure is True
+    assert se_map["bump"].is_pure is False
+    assert "target" in se_map["bump"].mutates_pointer_params
+    assert "g_total" in se_map["bump"].mutates_globals
+
+    # Pointer alias: `p` points to `x` and is modified via dereference
+    assert any(a.pointer_var == "p" and a.points_to == "x" and a.modified_via_deref for a in sp.pointer_aliases)
+
+    # Control flow: main has loop_count >= 1 and cyclomatic_complexity >= 2
+    cfg_map = {c.function_name: c for c in sp.control_flow}
+    assert cfg_map["main"].loop_count == 1
+    assert cfg_map["main"].cyclomatic_complexity >= 2
+
+    # Data flow & call graph
+    assert any(e.target == "x" for e in sp.data_flow_edges)
+    assert any(c.caller == "main" and c.callee == "bump" and c.passes_pointer_or_addr for c in sp.call_graph)
+    assert any(c.caller == "main" and c.callee == "pure_add" and not c.passes_pointer_or_addr for c in sp.call_graph)
+
+    # Verify global, local, and parameter scopes are all captured
+    scopes = {v.name: v.scope for v in report.variable_details}
+    assert scopes["g_total"] == "global"
+    assert scopes["target"] == "parameter"
+    assert scopes["x"] == "local"
+
+
+def test_platform_abi_long_bitfield_void_ptr_and_float_extraction(tmp_path: Path) -> None:
+    c_file = tmp_path / "abi_types.c"
+    c_file.write_text(
+        "struct Flags { unsigned int mode : 3; unsigned int active : 1; };\n"
+        "int main() {\n"
+        "    long count = 100L;\n"
+        "    unsigned int big = 4000000000U;\n"
+        "    float f = 10.5f;\n"
+        "    double d = 20.5;\n"
+        "    char ch = 'A';\n"
+        "    char text[] = \"Hello\";\n"
+        "    void *raw = &count;\n"
+        "    return 0;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    win_report = ClangParser(["-std=c11", "--target=x86_64-pc-windows-msvc"]).parse_file(c_file)
+    assert win_report.type_profile.target_info.data_model == "LLP64"
+    assert win_report.type_profile.target_info.long_bits == 32
+    win_ints = {t.c_type: t for t in win_report.type_profile.integer_types}
+    assert win_ints["long"].suggested_rust_type == "i32"
+    assert win_ints["unsigned int"].suggested_rust_type == "u32"
+
+    linux_report = ClangParser(["-std=c11", "--target=x86_64-pc-linux-gnu"]).parse_file(c_file)
+    assert linux_report.type_profile.target_info.data_model == "LP64"
+    assert linux_report.type_profile.target_info.long_bits == 64
+    linux_ints = {t.c_type: t for t in linux_report.type_profile.integer_types}
+    assert linux_ints["long"].suggested_rust_type == "i64"
+
+    assert len(win_report.type_profile.void_pointers) == 1
+    assert len(win_report.type_profile.float_types) == 2
+    assert len(win_report.type_profile.char_strings) == 1
+    flags_struct = next(s for s in win_report.type_profile.structs if s.name == "Flags")
+    assert flags_struct.fields[0].is_bitfield is True
+    assert flags_struct.fields[0].bitfield_width == 3

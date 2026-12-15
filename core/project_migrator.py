@@ -69,6 +69,15 @@ class ProjectMigrationSummary:
     test_suite: Optional[TestSuiteResult] = None
     verification: Optional[VerificationResult] = None
     dependency_graph: Optional[ProjectDependencyGraph] = None
+    project_status: str = "MIGRATION_IN_PROGRESS"
+    total_functions_analyzed: int = 0
+    pointer_operations_count: int = 0
+    dynamic_allocations_count: int = 0
+    memory_issues_detected: int = 0
+    unsafe_blocks_count: int = 0
+    cargo_test_passed: Optional[bool] = None
+    clippy_warnings: list[str] = field(default_factory=list)
+    unsupported_constructs: list[str] = field(default_factory=list)
     report_md_path: Optional[Path] = None
     report_json_path: Optional[Path] = None
     error_message: Optional[str] = None
@@ -139,7 +148,7 @@ class ProjectMigrator:
         src_dir = cargo_dir / "src"
         src_dir.mkdir(parents=True, exist_ok=True)
 
-        include_dirs = list({resolved_dir, *(h.parent for h in h_files)})
+        include_dirs = [resolved_dir] + sorted({h.parent for h in h_files if h.parent != resolved_dir})
         clang_args = ["-std=c11", *(f"-I{inc}" for inc in include_dirs)]
         parser = ClangParser(clang_args=clang_args)
         analyzer = AnalyzerAgent(llm_client=None, clang_parser=parser)
@@ -173,6 +182,20 @@ class ProjectMigrator:
                 c_files=c_files, h_files=h_files, analyses=analyses
             )
             summary.dependency_graph = dep_graph
+            summary.total_functions_analyzed = sum(len(a.functions) for a in analyses)
+            summary.pointer_operations_count = sum(
+                a.memory_profile.pointer_dereference_count + len(a.memory_profile.pointer_declarations)
+                for a in analyses
+            )
+            summary.dynamic_allocations_count = sum(a.memory_profile.allocation_count for a in analyses)
+            summary.memory_issues_detected = sum(
+                len([f for f in a.ub_report.findings if f.category in {"use_after_free", "double_free", "memory_leak", "null_pointers"}])
+                for a in analyses
+            )
+            summary.unsupported_constructs = sorted(
+                {u for a in analyses for u in a.unsupported_constructs}
+            )
+            summary.project_status = "DEPENDENCIES_RESOLVED"
 
             # Stage 2: Generate Cargo.toml + src/*.rs modules
             self._emit(2, 5, f"Generating Cargo crate '{crate_name}'...")
@@ -327,6 +350,17 @@ class ProjectMigrator:
             combined_rust = "\n".join(
                 rf.read_text(encoding="utf-8", errors="replace") for rf in summary.rust_files if rf.exists()
             )
+            summary.unsafe_blocks_count = len(re.findall(r"\bunsafe\b", combined_rust))
+            if compilation and compilation.compiled:
+                summary.clippy_warnings = self.compiler.run_clippy(cargo_dir, workdir)
+                local_crate = workdir / crate_name
+                if local_crate.exists():
+                    ct_out = self.execution_manager.run_command(
+                        cmd=[self.settings.cargo_path, "test"], cwd=local_crate, timeout_seconds=60
+                    )
+                    if ct_out.executed:
+                        summary.cargo_test_passed = ct_out.exit_code == 0
+
             assert compilation is not None
             verification = self.verifier.verify(
                 analysis=entry_analysis,
@@ -336,6 +370,16 @@ class ProjectMigrator:
                 test_suite=test_suite,
             )
             summary.verification = verification
+            if verification.status == VerificationStatus.VERIFIED:
+                summary.project_status = "VERIFIED"
+            elif compilation.compiled and test_suite.passed_tests > 0 and test_suite.failed_tests == 0:
+                summary.project_status = "TESTING_PASSED"
+            elif compilation.compiled:
+                summary.project_status = "COMPILATION_PASSED"
+            elif summary.rust_files:
+                summary.project_status = "PARTIALLY_MIGRATED"
+            else:
+                summary.project_status = "MIGRATION_FAILED"
             self._write_project_reports(summary)
         except Exception as exc:  # noqa: BLE001
             logger.exception("Project migration failed for %s: %s", crate_name, exc)
@@ -469,11 +513,20 @@ class ProjectMigrator:
 
         payload = {
             "project_name": summary.project_name,
+            "project_status": summary.project_status,
             "c_files": [f.name for f in summary.c_files],
             "h_files": [f.name for f in summary.h_files],
             "rust_files": [str(f.relative_to(summary.cargo_dir)) for f in summary.rust_files],
             "c_line_count": summary.c_line_count,
             "rust_line_count": summary.rust_line_count,
+            "total_functions_analyzed": summary.total_functions_analyzed,
+            "pointer_operations_count": summary.pointer_operations_count,
+            "dynamic_allocations_count": summary.dynamic_allocations_count,
+            "memory_issues_detected": summary.memory_issues_detected,
+            "unsafe_blocks_count": summary.unsafe_blocks_count,
+            "cargo_test_passed": summary.cargo_test_passed,
+            "clippy_warnings": summary.clippy_warnings,
+            "unsupported_constructs": summary.unsupported_constructs,
             "dependency_graph": summary.dependency_graph.model_dump() if summary.dependency_graph else None,
             "compilation": summary.compilation.model_dump() if summary.compilation else None,
             "testing": summary.test_suite.model_dump() if summary.test_suite else None,
@@ -487,12 +540,16 @@ class ProjectMigrator:
         md_lines = [
             f"# MULTI-FILE MIGRATION SUMMARY: `{summary.project_name}`",
             "",
-            f"- **C Files ({summary.c_line_count} lines):** {', '.join(f.name for f in summary.c_files)}",
-            f"- **Header Files:** {', '.join(f.name for f in summary.h_files) or 'None'}",
-            f"- **Cargo Crate:** `{summary.cargo_dir}` ({summary.rust_line_count} Rust lines)",
+            f"- **Project Status:** `{summary.project_status}`",
+            f"- **C Files ({len(summary.c_files)} files, {summary.c_line_count} lines):** {', '.join(f.name for f in summary.c_files)}",
+            f"- **Header Files ({len(summary.h_files)}):** {', '.join(f.name for f in summary.h_files) or 'None'}",
+            f"- **Functions Analyzed:** {summary.total_functions_analyzed}",
+            f"- **Pointer Operations / Dynamic Allocations / Memory Issues:** {summary.pointer_operations_count} / {summary.dynamic_allocations_count} / {summary.memory_issues_detected}",
+            f"- **Cargo Crate:** `{summary.cargo_dir}` ({len(summary.rust_files)} Rust files, {summary.rust_line_count} lines, {summary.unsafe_blocks_count} `unsafe` occurrences)",
             f"- **Compilation:** {'SUCCESS' if summary.compilation and summary.compilation.compiled else 'FAILED'}",
-            f"- **Tests:** {passed}/{total} PASSED",
+            f"- **Tests:** {passed}/{total} PASSED (Cargo test: {summary.cargo_test_passed})",
             f"- **Verification:** `{ver}`",
+            f"- **Unsupported Constructs:** {', '.join(summary.unsupported_constructs) or 'None'}",
         ]
         if summary.dependency_graph:
             dg = summary.dependency_graph

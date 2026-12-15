@@ -87,6 +87,8 @@ def test_planner_and_migrator_with_mock_llm(tmp_path: Path) -> None:
     assert llm.total_usage.total_tokens == 70
     assert len(plan.decision_table) == 1
     assert plan.decision_table[0].planned_rust_representation == "i32"
+    assert plan.confidence_level == "high"
+    assert plan.dependency_migration_order == ["main"]
 
     state_mgr = StateManager(reports_dir=tmp_path / "reports")
     rec = state_mgr.create_record(c_file)
@@ -94,3 +96,25 @@ def test_planner_and_migrator_with_mock_llm(tmp_path: Path) -> None:
     md_text = md_path.read_text(encoding="utf-8")
     assert "### Migration Decision Table" in md_text
     assert "| `int a, b` | `i32` | copy |" in md_text
+
+
+def test_dependency_order_and_confidence_assessment(tmp_path: Path) -> None:
+    c_file = tmp_path / "dep.c"
+    c_file.write_text(
+        "int multiply(int a, int b) { return a * b; }\n"
+        "int calculate(int x) { return multiply(x, 10); }\n"
+        "int main() { return calculate(2); }\n",
+        encoding="utf-8",
+    )
+    analysis = ClangParser().parse_file(c_file)
+    order = PlannerAgent.compute_dependency_order(analysis)
+    assert order.index("multiply") < order.index("calculate") < order.index("main")
+    level, reasons = PlannerAgent.assess_confidence(analysis)
+    assert level == "high" and len(reasons) >= 1
+
+    hw_c = tmp_path / "hw.c"
+    hw_c.write_text("volatile int reg = 0; int main() { goto err; err: return reg; }\n", encoding="utf-8")
+    hw_analysis = ClangParser().parse_file(hw_c)
+    hw_level, hw_reasons = PlannerAgent.assess_confidence(hw_analysis)
+    assert hw_level == "low"
+    assert any("volatile" in r or "goto" in r for r in hw_reasons)

@@ -207,6 +207,26 @@ class StateManager:
                     )
                 lines.append("")
 
+            sp = analysis.semantic_profile
+            if sp.control_flow or sp.side_effects:
+                lines.extend([
+                    "## Semantic, Control-Flow & Side-Effect Profile",
+                    "| Function | Cyclomatic Complexity | Max Nesting | Loops | Pure | Mutated Ptr Params | Mutated Globals | I/O |",
+                    "|---|---|---|---|---|---|---|---|",
+                ])
+                se_map = {se.function_name: se for se in sp.side_effects}
+                for cfg in sp.control_flow:
+                    se = se_map.get(cfg.function_name)
+                    pure_str = str(se.is_pure) if se else "True"
+                    ptr_muts = ", ".join(se.mutates_pointer_params) if se and se.mutates_pointer_params else "None"
+                    glob_muts = ", ".join(se.mutates_globals) if se and se.mutates_globals else "None"
+                    io_str = str(se.performs_io) if se else "False"
+                    lines.append(
+                        f"| `{cfg.function_name}` | {cfg.cyclomatic_complexity} | {cfg.max_nesting_depth} | "
+                        f"{cfg.loop_count} | {pure_str} | {ptr_muts} | {glob_muts} | {io_str} |"
+                    )
+                lines.append("")
+
         if plan:
             lines.extend([
                 "## Migration Plan",

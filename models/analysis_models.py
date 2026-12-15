@@ -64,6 +64,7 @@ class StructFieldInfo(BaseModel):
     is_const: bool = False
     is_volatile: bool = False
     is_bitfield: bool = False
+    bitfield_width: Optional[int] = None
 
 
 class StructLayoutInfo(BaseModel):
@@ -106,15 +107,30 @@ class IntegerTypeInfo(BaseModel):
     suggested_rust_type: str
 
 
+class PlatformTargetInfo(BaseModel):
+    """Detected C target OS, architecture, and ABI data model (ILP32/LP64/LLP64)."""
+
+    target_os: str = ""
+    architecture: str = ""
+    data_model: str = ""  # ILP32, LP64, LLP64
+    pointer_bits: int = 64
+    long_bits: int = 32
+    char_signed: bool = True
+
+
 class TypeAnalysisProfile(BaseModel):
     """Detailed C type, qualifier, and data-structure profile."""
 
+    target_info: PlatformTargetInfo = Field(default_factory=PlatformTargetInfo)
     structs: list[StructLayoutInfo] = Field(default_factory=list)
     unions: list[StructLayoutInfo] = Field(default_factory=list)
     enums: list[EnumDetailInfo] = Field(default_factory=list)
     typedefs: list[TypedefInfo] = Field(default_factory=list)
     arrays: list[ArrayTypeInfo] = Field(default_factory=list)
     function_pointers: list[str] = Field(default_factory=list)
+    void_pointers: list[str] = Field(default_factory=list)
+    float_types: list[str] = Field(default_factory=list)
+    char_strings: list[str] = Field(default_factory=list)
     const_qualifiers: list[str] = Field(default_factory=list)
     volatile_qualifiers: list[str] = Field(default_factory=list)
     integer_types: list[IntegerTypeInfo] = Field(default_factory=list)
@@ -130,12 +146,15 @@ class UBFinding(BaseModel):
         "null_pointers",
         "use_after_free",
         "double_free",
+        "memory_leak",
         "uninitialized_variables",
         "invalid_pointer_arithmetic",
         "shift_operations",
         "type_conversion",
     ]
     severity: Literal["high", "medium", "low"] = "medium"
+    certainty: Literal["definite", "potential"] = "potential"
+    condition_context: Optional[str] = None
     line: Optional[int] = None
     message: str
     rust_implication: str = ""
@@ -150,12 +169,72 @@ class UBAnalysisReport(BaseModel):
     sanitizer_notes: list[str] = Field(default_factory=list)
 
 
+class ControlFlowProfile(BaseModel):
+    """Per-function control-flow and cyclomatic complexity summary."""
+
+    function_name: str
+    max_nesting_depth: int = 0
+    branch_count: int = 0
+    loop_count: int = 0
+    has_early_return: bool = False
+    cyclomatic_complexity: int = 1
+
+
+class DataFlowEdge(BaseModel):
+    """Tracks value movement from source variable/expression to target variable."""
+
+    function_name: str
+    source: str
+    target: str
+
+
+class PointerAliasInfo(BaseModel):
+    """Tracks pointer-to-target aliasing and dereference mutations."""
+
+    function_name: str
+    pointer_var: str
+    points_to: str
+    modified_via_deref: bool = False
+
+
+class FunctionSideEffects(BaseModel):
+    """Summarizes whether a function mutates globals, pointer params, I/O, or heap."""
+
+    function_name: str
+    mutates_globals: list[str] = Field(default_factory=list)
+    mutates_pointer_params: list[str] = Field(default_factory=list)
+    performs_io: bool = False
+    allocates_memory: bool = False
+    frees_memory: bool = False
+    is_pure: bool = True
+
+
+class CallGraphEdge(BaseModel):
+    """Interprocedural caller-to-callee interaction."""
+
+    caller: str
+    callee: str
+    argument_count: int = 0
+    passes_pointer_or_addr: bool = False
+
+
+class SemanticAnalysisProfile(BaseModel):
+    """Deep semantic profile: CFG, data flow, pointer aliases, side effects, and call graph."""
+
+    control_flow: list[ControlFlowProfile] = Field(default_factory=list)
+    data_flow_edges: list[DataFlowEdge] = Field(default_factory=list)
+    pointer_aliases: list[PointerAliasInfo] = Field(default_factory=list)
+    side_effects: list[FunctionSideEffects] = Field(default_factory=list)
+    call_graph: list[CallGraphEdge] = Field(default_factory=list)
+
+
 class CAnalysisReport(BaseModel):
     """Structured analysis report produced by the C Code Analyzer Agent."""
 
     file: str
     file_path: str
     functions: list[str] = Field(default_factory=list)
+    function_declarations: list[str] = Field(default_factory=list)
     function_details: list[FunctionInfo] = Field(default_factory=list)
     variables: list[str] = Field(default_factory=list)
     variable_details: list[VariableInfo] = Field(default_factory=list)
@@ -180,3 +259,4 @@ class CAnalysisReport(BaseModel):
     memory_profile: MemorySafetyProfile = Field(default_factory=MemorySafetyProfile)
     type_profile: TypeAnalysisProfile = Field(default_factory=TypeAnalysisProfile)
     ub_report: UBAnalysisReport = Field(default_factory=UBAnalysisReport)
+    semantic_profile: SemanticAnalysisProfile = Field(default_factory=SemanticAnalysisProfile)
