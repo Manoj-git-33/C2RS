@@ -185,8 +185,11 @@ export function StudioPage() {
   }, [activeId]);
 
   useEffect(() => {
-    logsEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [logs]);
+    if (logsOpen && logsEndRef.current?.parentElement) {
+      const box = logsEndRef.current.parentElement;
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [logs, logsOpen]);
 
   const handleUploadFile = async (picked: File | null) => {
     if (!picked) return;
@@ -990,21 +993,27 @@ export function StudioPage() {
                         {iss.suggestions.map((sug) => (
                           <button
                             key={sug.option_id}
+                            type="button"
                             disabled={busyIssue === iss.issue_id}
                             onClick={() => handleValidate(iss.issue_id, sug.option_id)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-indigo-600/25 border border-slate-800 hover:border-indigo-500/40 transition-colors"
+                            className="w-full text-left px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-indigo-600/25 border border-slate-800 hover:border-indigo-500/40 transition-colors cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            <div className="text-[11px] font-medium text-indigo-300">
-                              {sug.option_id}: {sug.title}
+                            <div className="text-[11px] font-medium text-indigo-300 flex items-center justify-between">
+                              <span>{sug.option_id}: {sug.title}</span>
+                              {busyIssue === iss.issue_id && (
+                                <span className="text-[10px] text-indigo-400">Validating...</span>
+                              )}
                             </div>
                             <div className="text-[10px] text-slate-400 mt-0.5">{sug.description}</div>
                           </button>
                         ))}
                         <button
+                          type="button"
+                          disabled={busyIssue === iss.issue_id}
                           onClick={() => handleSkip(iss.issue_id)}
-                          className="px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200"
+                          className="px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer disabled:opacity-50"
                         >
-                          Acknowledge &amp; Skip
+                          {iss.status === "SKIPPED_WITH_ACKNOWLEDGEMENT" ? "Skipped ✓" : "Acknowledge & Skip"}
                         </button>
                       </div>
                     )}
@@ -1013,15 +1022,21 @@ export function StudioPage() {
                         type="text"
                         value={customTexts[iss.issue_id] || ""}
                         onChange={(e) => setCustomTexts((p) => ({ ...p, [iss.issue_id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && (customTexts[iss.issue_id] || "").trim() && busyIssue !== iss.issue_id) {
+                            handleValidate(iss.issue_id);
+                          }
+                        }}
                         placeholder="Tell agent how to fix..."
                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-slate-800 text-xs text-slate-100"
                       />
                       <button
+                        type="button"
                         disabled={busyIssue === iss.issue_id || !(customTexts[iss.issue_id] || "").trim()}
                         onClick={() => handleValidate(iss.issue_id)}
-                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white"
+                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white cursor-pointer disabled:cursor-not-allowed"
                       >
-                        <Send className="h-3.5 w-3.5" />
+                        {busyIssue === iss.issue_id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                       </button>
                     </div>
                     {val && (
@@ -1038,10 +1053,12 @@ export function StudioPage() {
                         )}
                         {val.valid && (
                           <button
+                            type="button"
+                            disabled={busyIssue === iss.issue_id}
                             onClick={() => handleApprove(iss.issue_id)}
-                            className="w-full py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-medium"
+                            className="w-full py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-medium cursor-pointer active:scale-[0.99] disabled:cursor-not-allowed"
                           >
-                            Approve &amp; Apply Patch
+                            {busyIssue === iss.issue_id ? "Applying Patch..." : "Approve & Apply Patch"}
                           </button>
                         )}
                       </div>
