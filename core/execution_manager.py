@@ -69,7 +69,17 @@ class ExecutionManager:
         # Minimal environment to avoid leaking secrets (e.g., GEMINI_API_KEY) to compiled binaries
         safe_env = {
             key: os.environ[key]
-            for key in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE")
+            for key in (
+                "PATH",
+                "SYSTEMROOT",
+                "WINDIR",
+                "TEMP",
+                "TMP",
+                "HOME",
+                "USERPROFILE",
+                "RUSTUP_HOME",
+                "CARGO_HOME",
+            )
             if key in os.environ
         }
 

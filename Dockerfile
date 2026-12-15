@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Rust toolchain (rustc, cargo, rustfmt)
 RUN curl https://sh.rustup.rs -sSf | sh -s -- -y --default-toolchain stable --profile minimal \
+    && rustup default stable \
     && rustup component add rustfmt
 
 WORKDIR /app
