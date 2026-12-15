@@ -85,7 +85,10 @@ class ExecutionManager:
 
         preexec_fn = None
         if os.name == "posix":
-            preexec_fn = self._posix_resource_limiter(self.max_memory_mb, timeout)
+            exe_name = Path(cmd[0]).name.lower()
+            is_compiler = exe_name in ("rustc", "cargo", "gcc", "clang", "rustfmt")
+            mem_limit = max(self.max_memory_mb, 2048) if is_compiler else self.max_memory_mb
+            preexec_fn = self._posix_resource_limiter(mem_limit, timeout)
 
         try:
             proc = subprocess.run(
