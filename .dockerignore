@@ -1,0 +1,10 @@
+.git
+.env
+__pycache__
+*.pyc
+.pytest_cache
+workspace
+web/data
+web/frontend/node_modules
+web/frontend/dist
+output/*.exe
