@@ -175,12 +175,16 @@ def print_summary(summary: MigrationSummary) -> None:
         print("========================================")
         for i, res in enumerate(summary.test_suite.results, start=1):
             eq_cls = getattr(res, "equivalence_classification", None)
+            ub_rsn = getattr(res, "ub_reason", None)
+            rsn_suffix = f" [{ub_rsn}]" if ub_rsn else ""
             if eq_cls == "SAFER_BEHAVIOUR":
-                status = "SAFER_BEHAVIOUR (C UB; Rust handled safely)"
-            elif eq_cls == "UB_EXCLUDED":
-                status = "UB_EXCLUDED (C UB; not an equivalence oracle)"
+                status = f"SAFER_BEHAVIOUR{rsn_suffix} (C UB; Rust handled safely)"
+            elif eq_cls == "UNVERIFIABLE":
+                status = f"UNVERIFIABLE{rsn_suffix} (C UB; not an equivalence oracle)"
+            elif eq_cls == "MISMATCH":
+                status = f"MISMATCH{rsn_suffix}"
             else:
-                status = "PASS" if res.behaviourally_equivalent else "FAIL"
+                status = "PASS (BEHAVIOUR_PRESERVED)" if res.behaviourally_equivalent else "FAIL"
             print()
             print(f"[Test {i}/{len(summary.test_suite.results)}] {res.test_case.name} ({res.test_case.category}) -> {status}")
             print("----------------------------------------")
@@ -287,12 +291,16 @@ def print_project_summary(summary: ProjectMigrationSummary) -> None:
         print("========================================")
         for i, res in enumerate(summary.test_suite.results, start=1):
             eq_cls = getattr(res, "equivalence_classification", None)
+            ub_rsn = getattr(res, "ub_reason", None)
+            rsn_suffix = f" [{ub_rsn}]" if ub_rsn else ""
             if eq_cls == "SAFER_BEHAVIOUR":
-                status = "SAFER_BEHAVIOUR (C UB; Rust handled safely)"
-            elif eq_cls == "UB_EXCLUDED":
-                status = "UB_EXCLUDED (C UB; not an equivalence oracle)"
+                status = f"SAFER_BEHAVIOUR{rsn_suffix} (C UB; Rust handled safely)"
+            elif eq_cls == "UNVERIFIABLE":
+                status = f"UNVERIFIABLE{rsn_suffix} (C UB; not an equivalence oracle)"
+            elif eq_cls == "MISMATCH":
+                status = f"MISMATCH{rsn_suffix}"
             else:
-                status = "PASS" if res.behaviourally_equivalent else "FAIL"
+                status = "PASS (BEHAVIOUR_PRESERVED)" if res.behaviourally_equivalent else "FAIL"
             print()
             print(f"[Test {i}/{len(summary.test_suite.results)}] {res.test_case.name} ({res.test_case.category}) -> {status}")
             print("----------------------------------------")

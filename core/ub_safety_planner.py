@@ -7,14 +7,14 @@ from models.migration_models import UBSafetyDecision
 
 UB_STRATEGY_MAP: dict[str, tuple[str, str, str]] = {
     "integer_overflow": (
-        "Use `checked_add`/`checked_sub`/`checked_mul` or `wrapping_*` arithmetic.",
-        "checked_|wrapping_|saturating_",
-        "C signed overflow is UB; Rust either traps/returns None (`checked_*`) or wraps deterministically (`wrapping_*`).",
+        "Use `checked_add`/`checked_sub`/`checked_mul` with explicit error handling (never `wrapping_*` fallback).",
+        "checked_add|checked_sub|checked_mul|overflowing_",
+        "C signed overflow is UB; Rust uses `checked_*` with explicit error handling instead of silent wrapping.",
     ),
     "division": (
-        "Guard denominator with explicit `!= 0` check or `checked_div`/`checked_rem`.",
+        "Guard denominator `!= 0` and `i32::MIN / -1` using `checked_div`/`checked_rem` with explicit error handling.",
         "checked_div|checked_rem|!= 0|== 0",
-        "C division by zero is UB; Rust safely handles zero via explicit check or Option.",
+        "C division by zero and `INT_MIN / -1` are UB; Rust `checked_div`/`checked_rem` handles both safely.",
     ),
     "array_access": (
         "Use bounds-checked `.get()` / `.get_mut()` or explicit index bounds validation.",

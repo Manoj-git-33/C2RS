@@ -275,13 +275,17 @@ class StateManager:
 
         if test_suite and test_suite.results:
             lines.append("## Differential Test Results")
-            lines.append("| Test Case | Category | Output Match | Exit Code Match | Equivalent |")
-            lines.append("|---|---|---|---|---|")
+            lines.append("| Test Case | Category | Classification | UB Reason | Output Match | Exit Match | Reason / Differences |")
+            lines.append("|---|---|---|---|---|---|---|")
             for res in test_suite.results:
+                reason_txt = "; ".join(res.differences) if res.differences else (
+                    f"C UB ({res.ub_reason})" if res.ub_reason else "Exact match"
+                )
                 lines.append(
                     f"| {res.test_case.name} | {res.test_case.category} | "
+                    f"{res.equivalence_classification} | {res.ub_reason or '-'} | "
                     f"{res.output_equivalent} | {res.exit_code_equivalent} | "
-                    f"{res.behaviourally_equivalent} |"
+                    f"{reason_txt} |"
                 )
             lines.append("")
 

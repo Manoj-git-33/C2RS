@@ -172,15 +172,16 @@ class VerifierAgent:
             )
 
         safer_count = sum(1 for r in test_suite.results if r.equivalence_classification == "SAFER_BEHAVIOUR")
-        ub_excl_count = sum(1 for r in test_suite.results if r.equivalence_classification == "UB_EXCLUDED")
+        unverif_count = sum(1 for r in test_suite.results if r.equivalence_classification == "UNVERIFIABLE")
+        ub_reasons = sorted({r.ub_reason for r in test_suite.results if r.ub_reason})
         unverified_notes: list[str] = []
         if safer_count:
             unverified_notes.append(
                 f"{safer_count} test(s) used invalid/UB C input; Rust handled them safely (SAFER_BEHAVIOUR, not C-equivalent)."
             )
-        if ub_excl_count:
+        if unverif_count:
             unverified_notes.append(
-                f"{ub_excl_count} test(s) triggered C undefined behaviour (e.g. signed overflow) and are excluded as equivalence oracles."
+                f"{unverif_count} test(s) triggered C undefined behaviour ({', '.join(ub_reasons) or 'UB'}) and are classified UNVERIFIABLE as equivalence oracles."
             )
 
         has_edge_coverage = (
@@ -194,7 +195,7 @@ class VerifierAgent:
 
         beh_class = (
             "VERIFIED_WITH_SAFETY_IMPROVEMENTS"
-            if (safer_count > 0 or ub_excl_count > 0 or resolved_ub)
+            if (safer_count > 0 or unverif_count > 0 or resolved_ub)
             else "BEHAVIOUR_PRESERVING"
         )
 

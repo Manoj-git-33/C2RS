@@ -682,7 +682,7 @@ export function StudioPage() {
                     ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
                     : eq === "SAFER_BEHAVIOUR"
                     ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                    : eq === "UB_EXCLUDED"
+                    : eq === "UNVERIFIABLE"
                     ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
                     : "bg-rose-500/15 text-rose-300 border-rose-500/30";
                 return (
@@ -694,6 +694,11 @@ export function StudioPage() {
                         </span>
                         <span className="font-semibold text-slate-100">{r.test_case.name}</span>
                         <span className="text-slate-400">({r.test_case.category})</span>
+                        {r.ub_reason && (
+                          <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-amber-300">
+                            {r.ub_reason}
+                          </span>
+                        )}
                       </div>
                       <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${badgeCls}`}>
                         {eq}

@@ -18,6 +18,7 @@ class TestCase(BaseModel):
     args: list[str] = Field(default_factory=list)
     description: str = ""
     is_ub_or_invalid_c: bool = False
+    ub_reason: Optional[str] = None
     float_tolerance: Optional[float] = None
 
 
@@ -45,8 +46,9 @@ class TestCaseResult(BaseModel):
     exit_code_equivalent: bool = False
     behaviourally_equivalent: bool = False
     equivalence_classification: Literal[
-        "BEHAVIOUR_PRESERVED", "SAFER_BEHAVIOUR", "UB_EXCLUDED", "MISMATCH"
+        "BEHAVIOUR_PRESERVED", "SAFER_BEHAVIOUR", "MISMATCH", "UNVERIFIABLE"
     ] = "BEHAVIOUR_PRESERVED"
+    ub_reason: Optional[str] = None
     differences: list[str] = Field(default_factory=list)
 
 

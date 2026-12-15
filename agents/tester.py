@@ -309,13 +309,22 @@ class TesterAgent:
         failed = 0
 
         has_int_ovf_ub = "integer_overflow" in analysis.ub_report.categories_flagged
+        has_div_ub = "division" in analysis.ub_report.categories_flagged
         for tc in cases:
-            if has_int_ovf_ub and (
-                "2147483647" in tc.stdin_data
-                or "-2147483648" in tc.stdin_data
-                or "overflow" in tc.name.lower()
-            ):
-                tc.is_ub_or_invalid_c = True
+            if not tc.ub_reason:
+                if tc.is_ub_or_invalid_c and tc.category == "invalid_inputs":
+                    tc.ub_reason = "invalid_scanf_input"
+                elif has_div_ub and "-2147483648" in tc.stdin_data and "-1" in tc.stdin_data:
+                    tc.is_ub_or_invalid_c = True
+                    tc.ub_reason = "division_overflow"
+                elif has_int_ovf_ub and (
+                    "2147483647" in tc.stdin_data
+                    or "-2147483648" in tc.stdin_data
+                    or "100000\n100000" in tc.stdin_data
+                    or "overflow" in tc.name.lower()
+                ):
+                    tc.is_ub_or_invalid_c = True
+                    tc.ub_reason = "integer_overflow"
             c_out = self.execution_manager.run_command(
                 cmd=[str(c_binary), *tc.args],
                 cwd=workdir,
@@ -395,7 +404,7 @@ class TesterAgent:
             if not behavioural_eq:
                 eq_class = "MISMATCH"
             elif output_eq and exit_eq:
-                eq_class = "UB_EXCLUDED"
+                eq_class = "UNVERIFIABLE"
             else:
                 eq_class = "SAFER_BEHAVIOUR"
         else:
@@ -410,6 +419,7 @@ class TesterAgent:
             exit_code_equivalent=exit_eq,
             behaviourally_equivalent=behavioural_eq,
             equivalence_classification=eq_class,  # type: ignore[arg-type]
+            ub_reason=tc.ub_reason,
             differences=differences,
         )
 
@@ -471,7 +481,38 @@ class TesterAgent:
                     TestCase(name="negative_value", category="arithmetic", stdin_data="-20\n4\n"),
                     TestCase(name="both_zero", category="boundary_testing", stdin_data="0\n0\n"),
                     TestCase(name="large_values", category="boundary_testing", stdin_data="100000\n25000\n"),
-                    TestCase(name="int32_boundaries", category="boundary_testing", stdin_data="-2147483648\n2147483647\n"),
+                    TestCase(
+                        name="boundary_add_overflow",
+                        category="boundary_testing",
+                        stdin_data="2147483647\n1\n",
+                        is_ub_or_invalid_c=True,
+                        ub_reason="integer_overflow",
+                        description="Addition signed overflow boundary (INT_MAX + 1).",
+                    ),
+                    TestCase(
+                        name="boundary_sub_underflow",
+                        category="boundary_testing",
+                        stdin_data="-2147483648\n1\n",
+                        is_ub_or_invalid_c=True,
+                        ub_reason="integer_overflow",
+                        description="Subtraction signed underflow boundary (INT_MIN - 1).",
+                    ),
+                    TestCase(
+                        name="boundary_mul_overflow",
+                        category="boundary_testing",
+                        stdin_data="100000\n100000\n",
+                        is_ub_or_invalid_c=True,
+                        ub_reason="integer_overflow",
+                        description="Multiplication signed overflow boundary.",
+                    ),
+                    TestCase(
+                        name="boundary_div_overflow",
+                        category="boundary_testing",
+                        stdin_data="-2147483648\n-1\n",
+                        is_ub_or_invalid_c=True,
+                        ub_reason="division_overflow",
+                        description="Signed division overflow boundary (INT_MIN / -1).",
+                    ),
                 ]
             cases.extend([
                 TestCase(
@@ -479,6 +520,7 @@ class TesterAgent:
                     category="invalid_inputs",
                     stdin_data="abc\nxyz\n",
                     is_ub_or_invalid_c=unchecked_scanf,
+                    ub_reason="invalid_scanf_input" if unchecked_scanf else None,
                     description="Verify malformed non-numeric input handling.",
                 ),
                 TestCase(
@@ -486,6 +528,7 @@ class TesterAgent:
                     category="invalid_inputs",
                     stdin_data="",
                     is_ub_or_invalid_c=unchecked_scanf,
+                    ub_reason="invalid_scanf_input" if unchecked_scanf else None,
                     description="Verify empty input handling.",
                 ),
             ])

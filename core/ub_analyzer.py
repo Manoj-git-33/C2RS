@@ -336,6 +336,7 @@ class UBAnalyzer:
                             )
 
                     elif op in ("/", "%"):
+                        lval = eval_const_int("".join(lhs_toks))
                         rval = eval_const_int(rhs_str)
                         cond_joined = " ".join(condition_stack)
                         is_guarded = (
@@ -344,7 +345,16 @@ class UBAnalyzer:
                             or f"{rhs_str} > 0" in cond_joined
                             or f"not ({rhs_str} == 0)" in cond_joined
                         )
-                        if rval == 0 and not is_guarded:
+                        if lval == -2147483648 and rval == -1:
+                            add_finding(
+                                "division",
+                                "high",
+                                line,
+                                f"Definite signed division/modulo overflow (`INT_MIN {op} -1` in `{' '.join(toks)[:50]}`).",
+                                "Use `checked_div`/`checked_rem` in Rust to handle `i32::MIN / -1` safely.",
+                                certainty="definite",
+                            )
+                        elif rval == 0 and not is_guarded:
                             add_finding(
                                 "division",
                                 "high",
@@ -358,8 +368,8 @@ class UBAnalyzer:
                                 "division",
                                 "low",
                                 line,
-                                f"Potential division/modulo by zero (`{' '.join(toks)[:50]}`): `{rhs_str}` is not proven non-zero.",
-                                "Guard denominator with `!= 0` or `checked_div` in Rust.",
+                                f"Potential division/modulo by zero or `INT_MIN / -1` overflow (`{' '.join(toks)[:50]}`).",
+                                "Guard denominator with `checked_div`/`checked_rem` in Rust.",
                                 certainty="potential",
                             )
 

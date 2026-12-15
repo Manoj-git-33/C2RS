@@ -198,43 +198,80 @@ def test_tester_invalid_input_ub_guard_float_tolerance_and_boundaries(tmp_path: 
     calc_c = Path(__file__).resolve().parent.parent / "examples" / "basic" / "calculator.c"
     calc_cases = tester.generate_test_cases(calc_c, parser.parse_file(calc_c))
     names = {c.name for c in calc_cases}
-    assert {"invalid_input", "empty_input", "int32_boundaries"}.issubset(names)
+    assert {
+        "invalid_input",
+        "empty_input",
+        "boundary_add_overflow",
+        "boundary_sub_underflow",
+        "boundary_mul_overflow",
+        "boundary_div_overflow",
+    }.issubset(names)
 
 
 def test_safer_behaviour_ub_excluded_and_verifier_classification(tmp_path: Path) -> None:
     tester = TesterAgent(execution_manager=ExecutionManager(tmp_path), llm_client=None)
 
-    # 1. Invalid C input with garbage output vs safe Rust -> SAFER_BEHAVIOUR
-    safer_tc = TestCase(name="invalid_input_error", category="invalid_inputs", stdin_data="abc\n", is_ub_or_invalid_c=True)
+    # 1. Invalid C input with garbage output vs safe Rust -> SAFER_BEHAVIOUR (invalid_scanf_input)
+    safer_tc = TestCase(
+        name="invalid_input_error",
+        category="invalid_inputs",
+        stdin_data="abc\n",
+        is_ub_or_invalid_c=True,
+        ub_reason="invalid_scanf_input",
+    )
     safer_res = tester._compare_outcomes(
         safer_tc,
         ExecutionOutcome(executed=True, stdout="Addition = 229037846\n", exit_code=0),
         ExecutionOutcome(executed=True, stdout="Addition = 0\n", exit_code=0),
     )
     assert safer_res.equivalence_classification == "SAFER_BEHAVIOUR"
+    assert safer_res.ub_reason == "invalid_scanf_input"
     assert safer_res.output_equivalent is False
 
-    # 2. Signed overflow UB in C -> UB_EXCLUDED (not counted as equivalence proof)
-    ovf_tc = TestCase(name="arithmetic_overflow_case", category="arithmetic", stdin_data="2147483647\n1\n", is_ub_or_invalid_c=True)
+    # 2. Signed overflow UB in C -> UNVERIFIABLE (integer_overflow)
+    ovf_tc = TestCase(
+        name="boundary_add_overflow",
+        category="boundary_testing",
+        stdin_data="2147483647\n1\n",
+        is_ub_or_invalid_c=True,
+        ub_reason="integer_overflow",
+    )
     ovf_res = tester._compare_outcomes(
         ovf_tc,
         ExecutionOutcome(executed=True, stdout="Addition = -2147483648\n", exit_code=0),
         ExecutionOutcome(executed=True, stdout="Addition = -2147483648\n", exit_code=0),
     )
-    assert ovf_res.equivalence_classification == "UB_EXCLUDED"
+    assert ovf_res.equivalence_classification == "UNVERIFIABLE"
+    assert ovf_res.ub_reason == "integer_overflow"
 
-    # 3. Verifier classifies migration as VERIFIED_WITH_SAFETY_IMPROVEMENTS and records unverified_notes
+    # 3. Signed division overflow (INT_MIN / -1) -> SAFER_BEHAVIOUR when Rust uses checked_div
+    div_ovf_tc = TestCase(
+        name="boundary_div_overflow",
+        category="boundary_testing",
+        stdin_data="-2147483648\n-1\n",
+        is_ub_or_invalid_c=True,
+        ub_reason="division_overflow",
+    )
+    div_ovf_res = tester._compare_outcomes(
+        div_ovf_tc,
+        ExecutionOutcome(executed=True, stdout="", exit_code=-1073741676),
+        ExecutionOutcome(executed=True, stdout="Division overflow\n", exit_code=1),
+    )
+    assert div_ovf_res.equivalence_classification == "SAFER_BEHAVIOUR"
+    assert div_ovf_res.ub_reason == "division_overflow"
+
+    # 4. Verifier classifies migration as VERIFIED_WITH_SAFETY_IMPROVEMENTS and records unverified_notes
     analysis, plan, generated = _base_inputs()
     comp = CompilationResult(compiled=True)
     suite = TestSuiteResult(
         c_compiled=True,
         rust_compiled=True,
-        total_tests=2,
-        passed_tests=2,
+        total_tests=3,
+        passed_tests=3,
         failed_tests=0,
         testing_limitations=["Unchecked scanf excluded from equivalence checks."],
-        results=[safer_res, ovf_res],
+        results=[safer_res, ovf_res, div_ovf_res],
     )
     ver = VerifierAgent().verify(analysis, plan, generated, comp, suite)
     assert ver.behaviour_classification == "VERIFIED_WITH_SAFETY_IMPROVEMENTS"
-    assert len(ver.unverified_notes) >= 2
+    assert len(ver.unverified_notes) >= 3

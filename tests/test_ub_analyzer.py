@@ -208,3 +208,21 @@ def test_ub_accuracy_constant_overflow_loop_bounds_cfg_and_uninit_ptr(tmp_path: 
     _, ub_plan = build_ub_safety_plan(report.ub_report)
     div_dec = next(d for d in ub_plan if d.ub_category == "division")
     assert div_dec.repair_type == "behaviour_changing"
+
+
+def test_signed_division_overflow_int_min_div_minus_one_detected(tmp_path: Path) -> None:
+    c_file = tmp_path / "div_ovf.c"
+    c_file.write_text(
+        "int main() {\n"
+        "    int min_val = -2147483648;\n"
+        "    int neg_one = -1;\n"
+        "    return min_val / neg_one;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    report = ClangParser().parse_file(c_file)
+    div_ovf = [
+        f for f in report.ub_report.findings
+        if f.category == "division" and "INT_MIN" in f.message and f.certainty == "definite"
+    ]
+    assert len(div_ovf) == 1 and div_ovf[0].severity == "high"
