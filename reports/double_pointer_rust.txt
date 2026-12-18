@@ -1,0 +1,10 @@
+TEST 1: Double pointer
+Original: 25
+Updated: 100
+
+TEST 2: Pointer address update
+Before: 100
+After: 200
+
+TEST 3: Pointer-to-pointer dereference
+Second: 500

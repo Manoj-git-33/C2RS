@@ -1,0 +1,388 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T09:59:45.941124+00:00",
+  "source_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\pointer_operations.c",
+  "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\output\\gemini_only\\pointer_operations.rs",
+  "success": true,
+  "elapsed_seconds": 11.5239,
+  "source_lines": 42,
+  "rust_lines": 54,
+  "analysis": {
+    "file": "pointer_operations.c",
+    "file_path": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\pointer_operations.c",
+    "functions": [
+      "swap",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "swap",
+        "return_type": "void",
+        "parameters": [
+          "int *x",
+          "int *y"
+        ],
+        "calls": [],
+        "line_start": 4,
+        "line_end": 8
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "scanf",
+          "printf",
+          "malloc",
+          "fprintf",
+          "stderr",
+          "free",
+          "swap"
+        ],
+        "line_start": 10,
+        "line_end": 44
+      }
+    ],
+    "variables": [
+      "x",
+      "y",
+      "tmp",
+      "n",
+      "values",
+      "i"
+    ],
+    "variable_details": [
+      {
+        "name": "x",
+        "data_type": "int *",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "y",
+        "data_type": "int *",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "tmp",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "n",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "values",
+        "data_type": "int *",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int",
+      "size_t"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "if",
+      "for",
+      "function_definition",
+      "pointer_dereference",
+      "address_of",
+      "dynamic_allocation"
+    ],
+    "dependencies": [
+      "stdio.h",
+      "stdlib.h"
+    ],
+    "external_libraries": [
+      "libc"
+    ],
+    "macros": [],
+    "io_operations": [
+      "scanf",
+      "printf",
+      "fprintf"
+    ],
+    "error_handling_patterns": [
+      "null_check_after_allocation",
+      "return_error_code_on_failure",
+      "cleanup_on_error"
+    ],
+    "pointers": true,
+    "dynamic_memory": true,
+    "has_nondeterminism": false,
+    "complexity": "intermediate",
+    "migration_risks": [
+      "Manual memory management with malloc/free requires translation to Rust ownership/borrowing or Box/Vec.",
+      "Raw pointer manipulation in swap function requires unsafe or safe Rust idioms like slice::swap.",
+      "Potential integer overflow when computing buffer size with multiplication (size_t)n * sizeof(int)."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "A C program that dynamically allocates an array of integers based on user input, swaps the first and last elements if the count is at least 2, prints the array, and frees the allocated memory.",
+    "memory_profile": {
+      "pointer_usage": true,
+      "pointer_declarations": [
+        "int *x",
+        "int *y",
+        "int *values"
+      ],
+      "pointer_dereference_count": 5,
+      "address_of_count": 2,
+      "dynamic_allocation": true,
+      "allocation_functions": [
+        "malloc"
+      ],
+      "allocation_count": 1,
+      "memory_deallocation": true,
+      "deallocation_count": 2,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "medium",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "medium",
+      "memory_safety_risks": [
+        "Raw pointer dereferencing in swap",
+        "Manual memory management with malloc and free"
+      ]
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [
+        {
+          "category": "integer_overflow",
+          "severity": "low",
+          "line": 19,
+          "message": "Multiplication in malloc argument could potentially overflow if n is very large.",
+          "rust_implication": "Rust's Vec allocation checks for capacity overflow safely."
+        }
+      ],
+      "categories_flagged": [
+        "integer_overflow"
+      ],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "size_t": "usize",
+      "int *": "Vec<i32>"
+    },
+    "function_mappings": {
+      "swap": "std::slice::swap",
+      "malloc": "Vec::with_capacity / vec![0; n]",
+      "free": "dropped automatically by ownership",
+      "printf": "println! / print!",
+      "fprintf": "eprintln!",
+      "scanf": "std::io::stdin().read_to_string or line-based token parsing"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int n",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Standard primitive integer type representing input count."
+      },
+      {
+        "c_construct": "int *values",
+        "planned_rust_representation": "Vec<i32>",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Replaces malloc-allocated buffer with a safe owned vector managing its own heap memory."
+      },
+      {
+        "c_construct": "int *x (swap parameter)",
+        "planned_rust_representation": "&mut i32",
+        "ownership_mode": "mutable_borrow",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Replaces raw pointer parameters with safe mutable references."
+      },
+      {
+        "c_construct": "int *y (swap parameter)",
+        "planned_rust_representation": "&mut i32",
+        "ownership_mode": "mutable_borrow",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Replaces raw pointer parameters with safe mutable references."
+      },
+      {
+        "c_construct": "int tmp",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Local scalar variable for swapping values."
+      },
+      {
+        "c_construct": "int i",
+        "planned_rust_representation": "usize",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Loop counter mapped to usize for idiomatic indexing and iteration."
+      },
+      {
+        "c_construct": "malloc",
+        "planned_rust_representation": "Vec::with_capacity or vec![0; n]",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Heap allocation managed safely via standard library vector."
+      },
+      {
+        "c_construct": "free",
+        "planned_rust_representation": "Implicit Drop",
+        "ownership_mode": "drop",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Memory is automatically deallocated when the Vec goes out of scope."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Manual swap function using pointer dereferences",
+        "rust_simplification": "Use slice::swap or tuple destructuring assignment",
+        "reason": "Rust provides built-in safe swapping primitives that avoid raw pointer manipulation.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      },
+      {
+        "c_construct": "Manual memory allocation and explicit free",
+        "rust_simplification": "Vec<i32> with automatic RAII drop",
+        "reason": "Eliminates memory leaks and use-after-free risks entirely.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and redundant helper wrappers.",
+      "Do not use manual pointer arithmetic; use slices and safe indexing.",
+      "Ensure stdout is flushed properly before reading from stdin if prompting without newlines.",
+      "Use standard library iterators and collection methods where appropriate."
+    ],
+    "compatibility_constraints": [
+      "Preserve exact stdout/stderr messages ('Invalid count', 'Allocation failed', 'Invalid input').",
+      "Preserve exit codes 0 on success and 1 on failure."
+    ],
+    "stdin_strategy": "streaming_tokens",
+    "ub_risk_level": "medium",
+    "ub_safety_plan": [
+      {
+        "ub_category": "integer_overflow",
+        "severity": "low",
+        "line": 19,
+        "rust_strategy": "Use `checked_add`/`checked_sub`/`checked_mul` or `wrapping_*` arithmetic.",
+        "required_pattern_hint": "checked_|wrapping_|saturating_",
+        "behavioural_difference_note": "C signed overflow is UB; Rust either traps/returns None (`checked_*`) or wraps deterministically (`wrapping_*`)."
+      }
+    ],
+    "ownership_patterns": [
+      "Heap allocation owned exclusively by a single Vec<i32>",
+      "Mutable borrows used for element swapping"
+    ],
+    "pointer_conversions": [
+      "C raw pointers (int *) converted to safe Rust references (&mut i32) or owned vectors (Vec<i32>)"
+    ],
+    "memory_strategy": "Vec",
+    "rust_imports": [
+      "std::io::{self, Read, Write}",
+      "std::process"
+    ],
+    "stdlib_alternatives": {
+      "malloc": "Vec::with_capacity",
+      "free": "Drop trait",
+      "swap": "slice::swap"
+    },
+    "semantic_differences": [
+      "C allows unchecked raw pointer dereferencing and potential buffer overflow/overflow on multiplication, whereas Rust enforces bounds checking and safe allocation limits."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [],
+    "unsupported_features": []
+  },
+  "generation": {
+    "rust_code": "use std::io::{self, BufRead, Write};\n\nfn next_i32<R: BufRead>(reader: &mut R, pending: &mut String) -> Option<i32> {\n    loop {\n        if let Some(token) = pending.split_whitespace().next().map(str::to_owned) {\n            let start = pending.len() - pending.trim_start().len();\n            pending.drain(..start + token.len());\n            return token.parse().ok();\n        }\n        pending.clear();\n        if reader.read_line(pending).ok()? == 0 {\n            return None;\n        }\n    }\n}\n\nfn main() {\n    let stdin = io::stdin();\n    let mut stdin_lock = stdin.lock();\n    let mut pending = String::new();\n\n    let n = match next_i32(&mut stdin_lock, &mut pending) {\n        Some(val) => val,\n        None => {\n            println!(\"Invalid count\");\n            std::process::exit(1);\n        }\n    };\n\n    if n <= 0 {\n        println!(\"Invalid count\");\n        std::process::exit(1);\n    }\n\n    let mut values = Vec::new();\n    for _ in 0..n {\n        match next_i32(&mut stdin_lock, &mut pending) {\n            Some(val) => values.push(val),\n            None => {\n                println!(\"Invalid input\");\n                std::process::exit(1);\n            }\n        }\n    }\n\n    if n >= 2 {\n        values.swap(0, (n - 1) as usize);\n    }\n\n    for val in &values {\n        print!(\"{} \", val);\n    }\n    println!();\n}",
+    "explanation": "Migrated the C program to idiomatic and safe Rust. Replaced manual malloc/free with a safe Vec<i32>, pointer arithmetic and swap function with safe slice::swap, and scanf parsing with the required streaming_tokens buffered reader helper function. Preserved exact stdout/stderr messages and exit codes.",
+    "unsafe_used": false,
+    "notes": [
+      "Used streaming_tokens parsing strategy for robust scanf-equivalent whitespace-delimited integer input.",
+      "Memory allocation is safely managed by Vec<i32> using RAII drop."
+    ]
+  },
+  "gemini_review": {
+    "approved": true,
+    "confidence": 95,
+    "summary": "The generated Rust code successfully maps the C dynamic array allocation, input handling, swapping, and printing logic into safe, idiomatic Rust. It replaces malloc/free with Vec, pointer arithmetic with safe slice methods, and manual pointer swaps with Vec::swap.",
+    "correctness_risks": [],
+    "missing_behaviors": [],
+    "memory_safety_concerns": [],
+    "compatibility_concerns": [],
+    "suggested_fixes": [],
+    "suggested_test_cases": [
+      "Test with valid input count and matching integer tokens to verify sorting/swapping and correct whitespace-separated output.",
+      "Test with negative or zero input count to verify 'Invalid count' message and exit code 1.",
+      "Test with fewer input tokens than specified by n to verify 'Invalid input' message and exit code 1."
+    ]
+  },
+  "token_usage": {
+    "prompt_tokens": 15351,
+    "completion_tokens": 3780,
+    "total_tokens": 19131
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": null
+}

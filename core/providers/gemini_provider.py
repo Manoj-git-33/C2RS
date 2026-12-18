@@ -91,7 +91,18 @@ class GeminiProvider(LLMProvider):
                         if getattr(response, "parsed", None) is not None:
                             parsed = response.parsed
                         elif text:
-                            parsed = response_schema.model_validate_json(text)
+                            # Remove optional Markdown JSON code fences before validation.
+                            json_lines = text.strip().splitlines()
+
+                            if json_lines and json_lines[0].strip().startswith("```"):
+                                json_lines = json_lines[1:]
+
+                            if json_lines and json_lines[-1].strip() == "```":
+                                json_lines = json_lines[:-1]
+
+                            json_text = "\n".join(json_lines).strip()
+
+                            parsed = response_schema.model_validate_json(json_text)
 
                     usage = self._extract_usage(response)
                     logger.debug(

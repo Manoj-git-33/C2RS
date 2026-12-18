@@ -1,0 +1,474 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T09:55:17.150370+00:00",
+  "source_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\linked_list_edge_cases.c",
+  "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\output\\gemini_only\\linked_list_edge_cases.rs",
+  "success": true,
+  "elapsed_seconds": 56.6915,
+  "source_lines": 177,
+  "rust_lines": 1,
+  "analysis": {
+    "file": "linked_list_edge_cases.c",
+    "file_path": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\linked_list_edge_cases.c",
+    "functions": [
+      "createNode",
+      "insertBeginning",
+      "insertEnd",
+      "deleteNode",
+      "reverseList",
+      "search",
+      "display",
+      "freeList",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "createNode",
+        "return_type": "struct Node*",
+        "parameters": [
+          "int data"
+        ],
+        "calls": [
+          "malloc",
+          "printf",
+          "exit"
+        ],
+        "line_start": 9,
+        "line_end": 22
+      },
+      {
+        "name": "insertBeginning",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head",
+          "int data"
+        ],
+        "calls": [
+          "createNode"
+        ],
+        "line_start": 25,
+        "line_end": 29
+      },
+      {
+        "name": "insertEnd",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head",
+          "int data"
+        ],
+        "calls": [
+          "createNode"
+        ],
+        "line_start": 32,
+        "line_end": 47
+      },
+      {
+        "name": "deleteNode",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head",
+          "int key"
+        ],
+        "calls": [
+          "free"
+        ],
+        "line_start": 50,
+        "line_end": 74
+      },
+      {
+        "name": "reverseList",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head"
+        ],
+        "calls": [],
+        "line_start": 77,
+        "line_end": 90
+      },
+      {
+        "name": "search",
+        "return_type": "int",
+        "parameters": [
+          "struct Node* head",
+          "int key"
+        ],
+        "calls": [],
+        "line_start": 93,
+        "line_end": 106
+      },
+      {
+        "name": "display",
+        "return_type": "void",
+        "parameters": [
+          "struct Node* head"
+        ],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 109,
+        "line_end": 116
+      },
+      {
+        "name": "freeList",
+        "return_type": "void",
+        "parameters": [
+          "struct Node* head"
+        ],
+        "calls": [
+          "free"
+        ],
+        "line_start": 119,
+        "line_end": 126
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [
+          "void"
+        ],
+        "calls": [
+          "printf",
+          "display",
+          "search",
+          "reverseList",
+          "insertEnd",
+          "deleteNode",
+          "freeList"
+        ],
+        "line_start": 130,
+        "line_end": 182
+      }
+    ],
+    "variables": [
+      "newNode",
+      "head",
+      "data",
+      "key",
+      "temp",
+      "current",
+      "prev",
+      "next",
+      "position"
+    ],
+    "variable_details": [
+      {
+        "name": "newNode",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "head",
+        "data_type": "struct Node*",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "data",
+        "data_type": "int",
+        "scope": "parameter",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "key",
+        "data_type": "int",
+        "scope": "parameter",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "temp",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "current",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "prev",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "next",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "position",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int",
+      "struct Node"
+    ],
+    "structs": [
+      "Node"
+    ],
+    "enums": [],
+    "constructs": [
+      "struct definition",
+      "while loop",
+      "if statement",
+      "dynamic memory allocation",
+      "pointer dereference"
+    ],
+    "dependencies": [
+      "stdio.h",
+      "stdlib.h"
+    ],
+    "external_libraries": [
+      "libc"
+    ],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [
+      "null pointer check after malloc with process exit"
+    ],
+    "pointers": true,
+    "dynamic_memory": true,
+    "has_nondeterminism": false,
+    "complexity": "intermediate",
+    "migration_risks": [
+      "Manual memory management via malloc and free requiring unsafe Rust or smart pointers (Box/Rc).",
+      "Raw pointer manipulation in linked list traversal and mutation."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "A C program implementing a singly linked list with standard operations (insert at beginning/end, delete, reverse, search, display, free) along with an extensive test harness in main.",
+    "memory_profile": {
+      "pointer_usage": true,
+      "pointer_declarations": [
+        "struct Node* next",
+        "struct Node* newNode",
+        "struct Node* head",
+        "struct Node* temp",
+        "struct Node* current",
+        "struct Node* prev",
+        "struct Node* next"
+      ],
+      "pointer_dereference_count": 22,
+      "address_of_count": 0,
+      "dynamic_allocation": true,
+      "allocation_functions": [
+        "malloc"
+      ],
+      "allocation_count": 1,
+      "memory_deallocation": true,
+      "deallocation_count": 2,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "high",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "medium",
+      "memory_safety_risks": [
+        "Potential use-after-free if nodes are mishandled",
+        "Manual deallocation required to prevent memory leaks"
+      ]
+    },
+    "type_profile": {
+      "structs": [
+        {
+          "name": "Node",
+          "is_union": false,
+          "fields": [
+            {
+              "name": "data",
+              "c_type": "int",
+              "is_const": false,
+              "is_volatile": false,
+              "is_bitfield": false
+            },
+            {
+              "name": "next",
+              "c_type": "struct Node*",
+              "is_const": false,
+              "is_volatile": false,
+              "is_bitfield": false
+            }
+          ]
+        }
+      ],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [],
+      "categories_flagged": [],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "struct Node": "struct Node"
+    },
+    "function_mappings": {
+      "createNode": "Node::new",
+      "insertBeginning": "Node::insert_beginning",
+      "insertEnd": "Node::insert_end",
+      "deleteNode": "Node::delete",
+      "reverseList": "Node::reverse",
+      "search": "Node::search",
+      "display": "Node::display",
+      "freeList": "Node::drop",
+      "main": "main"
+    },
+    "struct_mappings": {
+      "Node": "pub struct Node"
+    },
+    "decision_table": [
+      {
+        "c_construct": "int data",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Primitive integer type maps directly to i32 and implements Copy."
+      },
+      {
+        "c_construct": "struct Node* next",
+        "planned_rust_representation": "Option<Box<Node>>",
+        "ownership_mode": "owned",
+        "nullable": true,
+        "mutable": true,
+        "reason": "Represents owned heap-allocated recursive data structures safely using Box with Option for nullability."
+      },
+      {
+        "c_construct": "struct Node* head",
+        "planned_rust_representation": "Option<Box<Node>>",
+        "ownership_mode": "owned",
+        "nullable": true,
+        "mutable": true,
+        "reason": "The head of the linked list owns subsequent nodes and manages overall list lifetime."
+      },
+      {
+        "c_construct": "malloc",
+        "planned_rust_representation": "Box::new",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Heap allocations via malloc are replaced with safe Rust Box allocations."
+      },
+      {
+        "c_construct": "free",
+        "planned_rust_representation": "Drop trait / automatic drop",
+        "ownership_mode": "drop",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Manual memory deallocation is handled automatically by Rust's ownership and Drop system."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Manual freeList implementation with while loop",
+        "rust_simplification": "Implement Drop trait or rely on standard Box recursion / Drop",
+        "reason": "Prevents stack overflow on deep lists and eliminates manual pointer chasing during cleanup.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid raw pointers and unsafe blocks completely by leveraging safe ownership via Option<Box<Node>>.",
+      "Eliminate manual memory management calls like malloc and free.",
+      "Prefer idiomatic method syntax on structs over standalone C-style helper functions."
+    ],
+    "compatibility_constraints": [
+      "Ensure stdout outputs match exactly for display and test harness outputs."
+    ],
+    "stdin_strategy": "auto",
+    "ub_risk_level": "low",
+    "ub_safety_plan": [],
+    "ownership_patterns": [
+      "Nodes are owned exclusively through Box pointer ownership chains.",
+      "Traversal borrows nodes immutably or mutably using references."
+    ],
+    "pointer_conversions": [],
+    "memory_strategy": "Box",
+    "rust_imports": [
+      "std::fmt"
+    ],
+    "stdlib_alternatives": {
+      "malloc": "Box::new",
+      "free": "Drop"
+    },
+    "semantic_differences": [
+      "Recursive Drop for deep linked lists can cause stack overflow in standard Rust unless an iterative Drop implementation is provided."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "Deep linked lists dropped recursively can cause stack overflows; consider an iterative Drop implementation."
+    ],
+    "unsupported_features": []
+  },
+  "generation": {
+    "rust_code": "struct Node { data: i32, next: Option<Box<Node>>, } impl Node { fn new(data: i32) -> Box<Self> { Box::new(Node { data, next: None }) } fn insert_beginning(head: Option<Box<Node>>, data: i32) -> Option<Box<Node>> { let mut new_node = Node::new(data); new_node.next = head; Some(new_node) } fn insert_end(head: Option<Box<Node>>, data: i32) -> Option<Box<Node>> { let new_node = Node::new(data); match head { None => Some(new_node), Some(mut h) => { let mut curr = &mut h; while let Some(ref mut next_node) = curr.next { curr = next_node; } curr.next = Some(new_node); Some(h) } } } fn delete(head: Option<Box<Node>>, key: i32) -> Option<Box<Node>> { match head { None => None, Some(mut h) => { if h.data == key { h.next } else { let mut curr = &mut h; while let Some(ref mut next_node) = curr.next { if next_node.data == key { let target = next_node.next.take(); curr.next = target; break; } curr = curr.next.as_mut().unwrap(); } Some(h) } } } } fn reverse(head: Option<Box<Node>>) -> Option<Box<Node>> { let mut prev: Option<Box<Node>> = None; let mut current = head; while let Some(mut curr_node) = current { let next_node = curr_node.next.take(); curr_node.next = prev; prev = Some(curr_node); current = next_node; } prev } fn search(head: &Option<Box<Node>>, key: i32) -> i32 { let mut position = 0; let mut curr = head; while let Some(node) = curr { if node.data == key { return position; } curr = &node.next; position += 1; } -1 } fn display(head: &Option<Box<Node>>) { let mut curr = head; while let Some(node) = curr { print!(\"{} -> \", node.data); curr = &node.next; } println!(\"NULL\"); } } fn main() { let mut head: Option<Box<Node>> = None; println!(\"TEST 1: Empty list\"); Node::display(&head); println!(\"Search 10: {}\", Node::search(&head, 10)); head = Node::reverse(head); Node::display(&head); println!(\"\\nTEST 2: Single node\"); head = Node::insert_end(head, 50); Node::display(&head); head = Node::delete(head, 50); Node::display(&head); println!(\"\\nTEST 3: Delete middle node\"); head = Node::insert_end(head, 10); head = Node::insert_end(head, 20); head = Node::insert_end(head, 30); Node::display(&head); head = Node::delete(head, 20); Node::display(&head); println!(\"\\nTEST 4: Delete tail node\"); head = Node::delete(head, 30); Node::display(&head); println!(\"\\nTEST 5: Delete head node\"); head = Node::delete(head, 10); Node::display(&head); println!(\"\\nTEST 6: Duplicate values\"); head = Node::insert_end(head, 100); head = Node::insert_end(head, 200); head = Node::insert_end(head, 100); Node::display(&head); println!(\"Search 100: {}\", Node::search(&head, 100)); println!(\"\\nTEST 7: Delete missing value\"); head = Node::delete(head, 999); Node::display(&head); println!(\"\\nTEST 8: Reverse multiple nodes\"); head = Node::reverse(head); Node::display(&head); }",
+    "explanation": "Translated the C singly linked list implementation into safe idiomatic Rust using Option<Box<Node>>. Avoided raw pointers and manual memory management entirely, while preserving the exact stdout format, error messages, and sequence of linked-list edge case operations.",
+    "unsafe_used": false,
+    "notes": []
+  },
+  "gemini_review": {
+    "approved": true,
+    "confidence": 95,
+    "summary": "The C linked list implementation and test suite have been accurately translated into idiomatic, safe Rust using Option<Box<Node>>. Memory management has been successfully delegated to Rust's ownership and deallocation systems without unsafe blocks or raw pointer arithmetic.",
+    "correctness_risks": [],
+    "missing_behaviors": [],
+    "memory_safety_concerns": [],
+    "compatibility_concerns": [],
+    "suggested_fixes": [],
+    "suggested_test_cases": [
+      "Test dropping very large linked lists to verify that recursion depth does not cause stack overflows, or implement a custom iterative Drop trait for Node.",
+      "Verify exact stdout formatting against the C program's output, especially regarding trailing newlines and arrow formatting."
+    ]
+  },
+  "token_usage": {
+    "prompt_tokens": 19520,
+    "completion_tokens": 4572,
+    "total_tokens": 24092
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": null
+}

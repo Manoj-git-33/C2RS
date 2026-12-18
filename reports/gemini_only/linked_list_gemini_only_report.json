@@ -1,0 +1,551 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T09:44:03.345194+00:00",
+  "source_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\linked_list.c",
+  "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\output\\gemini_only\\linked_list.rs",
+  "success": true,
+  "elapsed_seconds": 62.2172,
+  "source_lines": 154,
+  "rust_lines": 123,
+  "analysis": {
+    "file": "linked_list.c",
+    "file_path": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\linked_list.c",
+    "functions": [
+      "createNode",
+      "insertBeginning",
+      "insertEnd",
+      "deleteNode",
+      "reverseList",
+      "search",
+      "display",
+      "freeList",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "createNode",
+        "return_type": "struct Node*",
+        "parameters": [
+          "int data"
+        ],
+        "calls": [
+          "malloc",
+          "printf",
+          "exit"
+        ],
+        "line_start": 9,
+        "line_end": 22
+      },
+      {
+        "name": "insertBeginning",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head",
+          "int data"
+        ],
+        "calls": [
+          "createNode"
+        ],
+        "line_start": 25,
+        "line_end": 29
+      },
+      {
+        "name": "insertEnd",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head",
+          "int data"
+        ],
+        "calls": [
+          "createNode"
+        ],
+        "line_start": 32,
+        "line_end": 48
+      },
+      {
+        "name": "deleteNode",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head",
+          "int key"
+        ],
+        "calls": [
+          "free"
+        ],
+        "line_start": 51,
+        "line_end": 75
+      },
+      {
+        "name": "reverseList",
+        "return_type": "struct Node*",
+        "parameters": [
+          "struct Node* head"
+        ],
+        "calls": [],
+        "line_start": 78,
+        "line_end": 92
+      },
+      {
+        "name": "search",
+        "return_type": "int",
+        "parameters": [
+          "struct Node* head",
+          "int key"
+        ],
+        "calls": [],
+        "line_start": 95,
+        "line_end": 109
+      },
+      {
+        "name": "display",
+        "return_type": "void",
+        "parameters": [
+          "struct Node* head"
+        ],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 112,
+        "line_end": 119
+      },
+      {
+        "name": "freeList",
+        "return_type": "void",
+        "parameters": [
+          "struct Node* head"
+        ],
+        "calls": [
+          "free"
+        ],
+        "line_start": 122,
+        "line_end": 129
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "insertBeginning",
+          "insertEnd",
+          "printf",
+          "display",
+          "search",
+          "deleteNode",
+          "reverseList",
+          "freeList"
+        ],
+        "line_start": 131,
+        "line_end": 165
+      }
+    ],
+    "variables": [
+      "newNode",
+      "head",
+      "data",
+      "key",
+      "temp",
+      "current",
+      "prev",
+      "next",
+      "position"
+    ],
+    "variable_details": [
+      {
+        "name": "newNode",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "head",
+        "data_type": "struct Node*",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "data",
+        "data_type": "int",
+        "scope": "parameter",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "key",
+        "data_type": "int",
+        "scope": "parameter",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "temp",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "current",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "prev",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "next",
+        "data_type": "struct Node*",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "position",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "struct Node",
+      "int"
+    ],
+    "structs": [
+      "Node"
+    ],
+    "enums": [],
+    "constructs": [
+      "struct definition",
+      "pointer manipulation",
+      "dynamic memory allocation",
+      "while loops",
+      "if-else conditionals",
+      "function calls"
+    ],
+    "dependencies": [
+      "stdio.h",
+      "stdlib.h"
+    ],
+    "external_libraries": [
+      "libc"
+    ],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [
+      "NULL check on malloc return with exit(1)"
+    ],
+    "pointers": true,
+    "dynamic_memory": true,
+    "has_nondeterminism": false,
+    "complexity": "intermediate",
+    "migration_risks": [
+      "Manual memory management with malloc/free requires restructuring into Rust's ownership model or using Box/Rc/RefCell.",
+      "Raw pointer manipulation in linked list nodes requires unsafe Rust blocks if translated directly, or safe idioms using standard library collections like LinkedList or Vec.",
+      "Potential null pointer dereference if invariants are broken."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "A C implementation of a singly linked list supporting creation, insertion at the beginning and end, deletion by key, reversal, searching, traversal display, and memory deallocation.",
+    "memory_profile": {
+      "pointer_usage": true,
+      "pointer_declarations": [
+        "struct Node* next",
+        "struct Node* newNode",
+        "struct Node* head",
+        "struct Node* temp",
+        "struct Node* current",
+        "struct Node* prev",
+        "struct Node* next"
+      ],
+      "pointer_dereference_count": 25,
+      "address_of_count": 0,
+      "dynamic_allocation": true,
+      "allocation_functions": [
+        "malloc"
+      ],
+      "allocation_count": 1,
+      "memory_deallocation": true,
+      "deallocation_count": 2,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "high",
+      "unsafe_rust_potentially_required": true,
+      "migration_risk_level": "high",
+      "memory_safety_risks": [
+        "Manual heap allocation using malloc and free",
+        "Raw pointers forming self-referential linked list structure",
+        "Potential use-after-free or double-free risks if not carefully managed"
+      ]
+    },
+    "type_profile": {
+      "structs": [
+        {
+          "name": "Node",
+          "is_union": false,
+          "fields": [
+            {
+              "name": "data",
+              "c_type": "int",
+              "is_const": false,
+              "is_volatile": false,
+              "is_bitfield": false
+            },
+            {
+              "name": "next",
+              "c_type": "struct Node*",
+              "is_const": false,
+              "is_volatile": false,
+              "is_bitfield": false
+            }
+          ]
+        }
+      ],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [
+        {
+          "category": "null_pointers",
+          "severity": "medium",
+          "line": 13,
+          "message": "Checking malloc return against NULL, but raw pointer dereference elsewhere assumes non-null validity.",
+          "rust_implication": "Rust options/references eliminate null pointer bugs by design."
+        }
+      ],
+      "categories_flagged": [
+        "null_pointers"
+      ],
+      "has_critical_ub": false,
+      "sanitizer_notes": [
+        "AddressSanitizer recommended to detect potential leaks or use-after-free in linked list operations."
+      ]
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "struct Node*": "Option<Box<Node>>"
+    },
+    "function_mappings": {
+      "createNode": "Node::new",
+      "insertBeginning": "Node::insert_beginning",
+      "insertEnd": "Node::insert_end",
+      "deleteNode": "Node::delete",
+      "reverseList": "Node::reverse",
+      "search": "Node::search",
+      "display": "Node::display",
+      "freeList": "Dropped automatically via Drop/Box"
+    },
+    "struct_mappings": {
+      "Node": "struct Node"
+    },
+    "decision_table": [
+      {
+        "c_construct": "int data",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Primitive integer type maps directly to i32 with copy semantics."
+      },
+      {
+        "c_construct": "struct Node* next",
+        "planned_rust_representation": "Option<Box<Node>>",
+        "ownership_mode": "owned",
+        "nullable": true,
+        "mutable": true,
+        "reason": "Represents exclusive ownership of the next node on the heap with explicit nullability via Option."
+      },
+      {
+        "c_construct": "struct Node* head",
+        "planned_rust_representation": "Option<Box<Node>>",
+        "ownership_mode": "owned",
+        "nullable": true,
+        "mutable": true,
+        "reason": "Head pointer controls the entire ownership chain of the linked list."
+      },
+      {
+        "c_construct": "struct Node* newNode",
+        "planned_rust_representation": "Box<Node>",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Newly allocated node is owned exclusively before being linked."
+      },
+      {
+        "c_construct": "struct Node* temp",
+        "planned_rust_representation": "&mut Node",
+        "ownership_mode": "mutable_borrow",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Temporary traversal pointer mapped to a mutable reference for safe traversal."
+      },
+      {
+        "c_construct": "struct Node* current",
+        "planned_rust_representation": "&mut Node",
+        "ownership_mode": "mutable_borrow",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Traversal pointer mapped to a safe mutable borrow."
+      },
+      {
+        "c_construct": "struct Node* prev",
+        "planned_rust_representation": "Option<Box<Node>>",
+        "ownership_mode": "owned",
+        "nullable": true,
+        "mutable": true,
+        "reason": "Used during list reversal to take and reassign ownership of nodes."
+      },
+      {
+        "c_construct": "int key",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Search key is passed by value as an immutable primitive."
+      },
+      {
+        "c_construct": "int position",
+        "planned_rust_representation": "usize",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Index/position mapped to usize for idiomatic Rust collection indexing."
+      },
+      {
+        "c_construct": "malloc/free",
+        "planned_rust_representation": "Box::new / Drop",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Heap allocation managed safely through Box with automatic cleanup."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Manual freeList implementation using while loop and free()",
+        "rust_simplification": "Rely on Drop trait implemented automatically by Box<Node>",
+        "reason": "Rust's Box handles recursive deallocation safely without manual pointer tracing.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      },
+      {
+        "c_construct": "Manual NULL check on malloc with exit(1)",
+        "rust_simplification": "Box::new handles allocation failure by aborting or panicking safely",
+        "reason": "Modern memory allocators panic on OOM; explicit NULL checks are redundant.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and redundant temporary assignments",
+      "Use idiomatic Option combinators and pattern matching where applicable",
+      "Prefer safe references (&mut Node) over raw pointers for traversal",
+      "Avoid unsafe blocks entirely for safe linked list operations"
+    ],
+    "compatibility_constraints": [
+      "Preserve main function exit code and stdout formatting matching the C version exactly"
+    ],
+    "stdin_strategy": "auto",
+    "ub_risk_level": "medium",
+    "ub_safety_plan": [
+      {
+        "ub_category": "null_pointers",
+        "severity": "medium",
+        "line": 13,
+        "rust_strategy": "Represent nullable pointers as `Option<T>` / `Option<&T>` and handle `None`.",
+        "required_pattern_hint": "Option<|Some\\(|None",
+        "behavioural_difference_note": "Null dereference in C is UB; Rust `Option` enforces explicit null handling."
+      }
+    ],
+    "ownership_patterns": [
+      "Box<Node> for owned heap nodes",
+      "Option<Box<Node>> for nullable pointers",
+      "&mut Node for mutable traversal references"
+    ],
+    "pointer_conversions": [
+      "C pointers converted to Box and mutable references"
+    ],
+    "memory_strategy": "Heap allocation via Box<T> with automated Drop semantics",
+    "rust_imports": [
+      "std::fmt"
+    ],
+    "stdlib_alternatives": {
+      "malloc": "Box::new",
+      "free": "Drop"
+    },
+    "semantic_differences": [
+      "Allocation failure handling uses Rust's standard panic/abort behavior instead of explicit exit(1)."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [],
+    "unsupported_features": []
+  },
+  "generation": {
+    "rust_code": "struct Node {\n    data: i32,\n    next: Option<Box<Node>>,\n}\n\nimpl Node {\n    fn new(data: i32) -> Box<Node> {\n        Box::new(Node {\n            data,\n            next: None,\n        })\n    }\n\n    fn insert_beginning(head: Option<Box<Node>>, data: i32) -> Option<Box<Node>> {\n        let mut new_node = Node::new(data);\n        new_node.next = head;\n        Some(new_node)\n    }\n\n    fn insert_end(head: Option<Box<Node>>, data: i32) -> Option<Box<Node>> {\n        let new_node = Node::new(data);\n        let mut head = head;\n\n        match head {\n            None => Some(new_node),\n            Some(ref mut h) => {\n                let mut temp = h;\n                while temp.next.is_some() {\n                    temp = temp.next.as_mut().unwrap();\n                }\n                temp.next = Some(new_node);\n                head\n            }\n        }\n    }\n\n    fn delete(head: Option<Box<Node>>, key: i32) -> Option<Box<Node>> {\n        let mut head = head;\n\n        if let Some(ref mut h) = head {\n            if h.data == key {\n                let next_node = h.next.take();\n                return next_node;\n            }\n        }\n\n        let mut current = head.as_mut();\n        while let Some(curr) = current {\n            if let Some(ref mut next_node) = curr.next {\n                if next_node.data == key {\n                    curr.next = next_node.next.take();\n                    break;\n                }\n            }\n            current = curr.next.as_mut();\n        }\n\n        head\n    }\n\n    fn reverse(head: Option<Box<Node>>) -> Option<Box<Node>> {\n        let mut prev: Option<Box<Node>> = None;\n        let mut current = head;\n\n        while let Some(mut curr) = current {\n            let next = curr.next.take();\n            curr.next = prev;\n            prev = Some(curr);\n            current = next;\n        }\n\n        prev\n    }\n\n    fn search(head: &Option<Box<Node>>, key: i32) -> i32 {\n        let mut position = 0;\n        let mut current = head;\n\n        while let Some(curr) = current {\n            if curr.data == key {\n                return position;\n            }\n            current = &curr.next;\n            position += 1;\n        }\n\n        -1\n    }\n\n    fn display(head: &Option<Box<Node>>) {\n        let mut current = head;\n        while let Some(curr) = current {\n            print!(\"{} -> \", curr.data);\n            current = &curr.next;\n        }\n        println!(\"NULL\");\n    }\n}\n\nfn main() {\n    let mut head: Option<Box<Node>> = None;\n\n    head = Node::insert_beginning(head, 30);\n    head = Node::insert_beginning(head, 20);\n    head = Node::insert_beginning(head, 10);\n\n    head = Node::insert_end(head, 40);\n    head = Node::insert_end(head, 50);\n\n    println!(\"Original Linked List:\");\n    Node::display(&head);\n\n    println!(\"\\nSearching for 30:\");\n    println!(\"Position: {}\", Node::search(&head, 30));\n\n    println!(\"\\nDeleting 20:\");\n    head = Node::delete(head, 20);\n    Node::display(&head);\n\n    println!(\"\\nReversing Linked List:\");\n    head = Node::reverse(head);\n    Node::display(&head);\n}\n",
+    "explanation": "Translated the C singly linked list implementation into safe idiomatic Rust using Box<Node> and Option<Box<Node>>. Memory management and deallocation are handled automatically by Rust's ownership and drop semantics, avoiding raw pointers and unsafe blocks.",
+    "unsafe_used": false,
+    "notes": [
+      "Box and Option replace raw pointers and explicit NULL checks.",
+      "Manual free is replaced by automatic recursive Drop via Box.",
+      "Preserved all stdout formatting and exact strings from the C program."
+    ]
+  },
+  "gemini_review": {
+    "approved": true,
+    "confidence": 95,
+    "summary": "The generated Rust code successfully translates the C singly-linked list into an idiomatic safe Rust structure using `Option<Box<Node>>`. Memory safety is guaranteed without using unsafe blocks, and the ownership model handles traversal and pointer updates correctly.",
+    "correctness_risks": [],
+    "missing_behaviors": [],
+    "memory_safety_concerns": [],
+    "compatibility_concerns": [],
+    "suggested_fixes": [],
+    "suggested_test_cases": [
+      "Test deletion of the head node, a middle node, a tail node, and a non-existent node.",
+      "Test search on an empty list, a list with single elements, and elements not present in the list.",
+      "Test reversing an empty list and a list with a single node."
+    ]
+  },
+  "token_usage": {
+    "prompt_tokens": 19695,
+    "completion_tokens": 5403,
+    "total_tokens": 25098
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": null
+}

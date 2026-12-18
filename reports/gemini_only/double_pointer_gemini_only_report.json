@@ -1,0 +1,365 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T11:14:38.315357+00:00",
+  "source_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\double_pointer.c",
+  "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\output\\gemini_only\\double_pointer.rs",
+  "success": true,
+  "elapsed_seconds": 53.768,
+  "source_lines": 36,
+  "rust_lines": 38,
+  "analysis": {
+    "file": "double_pointer.c",
+    "file_path": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\C2RS\\examples\\advanced\\double_pointer.c",
+    "functions": [
+      "updateValue",
+      "changePointer",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "updateValue",
+        "return_type": "void",
+        "parameters": [
+          "int **ptr"
+        ],
+        "calls": [],
+        "line_start": 3,
+        "line_end": 5
+      },
+      {
+        "name": "changePointer",
+        "return_type": "void",
+        "parameters": [
+          "int **ptr",
+          "int *newAddress"
+        ],
+        "calls": [],
+        "line_start": 7,
+        "line_end": 9
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [
+          "void"
+        ],
+        "calls": [
+          "printf",
+          "updateValue",
+          "changePointer"
+        ],
+        "line_start": 11,
+        "line_end": 39
+      }
+    ],
+    "variables": [
+      "ptr",
+      "ptr",
+      "newAddress",
+      "first",
+      "second",
+      "p",
+      "pp"
+    ],
+    "variable_details": [
+      {
+        "name": "ptr",
+        "data_type": "int **",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "ptr",
+        "data_type": "int **",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "newAddress",
+        "data_type": "int *",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "first",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "second",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "p",
+        "data_type": "int *",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "pp",
+        "data_type": "int **",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int",
+      "int *",
+      "int **",
+      "void"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "function_definition",
+      "variable_declaration",
+      "pointer_dereference",
+      "address_of",
+      "function_call"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [
+      "libc"
+    ],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": true,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "advanced",
+    "migration_risks": [
+      "Use of double pointers (int **) requires careful management of lifetimes and interior mutability or unsafe blocks in Rust.",
+      "Aliasing of mutable references can violate Rust's borrow checker rules unless encapsulated using Cell, RefCell, or raw pointers."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "Demonstrates the manipulation of double pointers and pointer redirection in C. Features functions that modify underlying values through double pointer dereferences and reassign pointer targets.",
+    "memory_profile": {
+      "pointer_usage": true,
+      "pointer_declarations": [
+        "int **ptr",
+        "int **ptr",
+        "int *newAddress",
+        "int *p",
+        "int **pp"
+      ],
+      "pointer_dereference_count": 6,
+      "address_of_count": 4,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "high",
+      "unsafe_rust_potentially_required": true,
+      "migration_risk_level": "medium",
+      "memory_safety_risks": [
+        "Multiple levels of pointer indirection (double pointers) are difficult to translate directly into safe Rust without raw pointers (*mut T) or refactoring.",
+        "Reassigning pointer targets via address-of operators on local stack variables requires careful lifetime management."
+      ]
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [],
+      "categories_flagged": [],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust with explicit raw-pointer handling for pointer-to-pointer redirection",
+    "type_mappings": {
+      "int": "i32",
+      "int *": "*mut i32",
+      "int **": "*mut *mut i32",
+      "void": "()"
+    },
+    "function_mappings": {
+      "updateValue": "updateValue",
+      "changePointer": "changePointer",
+      "main": "main",
+      "printf": "println!"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int first = 25;",
+        "planned_rust_representation": "let mut first: i32 = 25;",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Local stack variable that gets modified directly and indirectly."
+      },
+      {
+        "c_construct": "int second = 200;",
+        "planned_rust_representation": "let mut second: i32 = 200;",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Local stack variable referenced by pointers and modified."
+      },
+      {
+        "c_construct": "int *p = &first;",
+        "planned_rust_representation": "let mut p: *mut i32 = &mut first as *mut i32;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Raw pointer pointing to stack variable, allowing address reassignment matching C semantics."
+      },
+      {
+        "c_construct": "int **pp = &p;",
+        "planned_rust_representation": "let pp: *mut *mut i32 = &mut p as *mut *mut i32;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Double pointer storing the address of pointer p, mirroring C pointer-to-pointer structure."
+      },
+      {
+        "c_construct": "void updateValue(int **ptr)",
+        "planned_rust_representation": "unsafe fn updateValue(ptr: *mut *mut i32)",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Requires raw pointer representation to handle double pointer dereference and value modification across stack variables."
+      },
+      {
+        "c_construct": "void changePointer(int **ptr, int *newAddress)",
+        "planned_rust_representation": "unsafe fn changePointer(ptr: *mut *mut i32, new_address: *mut i32)",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Takes double pointer and new target pointer to perform pointer redirection safely under raw pointers."
+      },
+      {
+        "c_construct": "**ptr = 100;",
+        "planned_rust_representation": "**ptr = 100;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Double dereference of raw pointer stored inside an unsafe block to update the target integer value."
+      },
+      {
+        "c_construct": "*ptr = newAddress;",
+        "planned_rust_representation": "*ptr = new_address;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Single dereference of the inner pointer variable to redirect it to a new memory address."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Double pointers for local mutation (int **pp)",
+        "rust_simplification": "Preserve raw pointers (*mut *mut i32) for direct C-style semantics demonstration",
+        "reason": "The program specifically exists to demonstrate double pointer manipulation and pointer redirection, so simplifying it to safe Rust references would alter the educational/demonstration intent.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and redundant helper abstractions.",
+      "Use standard formatting macros like println! for output.",
+      "Encapsulate raw pointer operations within clearly scoped unsafe blocks."
+    ],
+    "compatibility_constraints": [
+      "Preserve exact stdout output strings to satisfy test assertions."
+    ],
+    "stdin_strategy": "auto",
+    "ub_risk_level": "low",
+    "ub_safety_plan": [],
+    "ownership_patterns": [
+      "Stack allocation for local primitive variables (first, second, p).",
+      "Raw pointer aliasing (*mut i32, *mut *mut i32) to model C pointer redirection semantics."
+    ],
+    "pointer_conversions": [
+      "Converting mutable references to raw pointers via `&mut var as *mut T`.",
+      "Dereferencing raw pointers within `unsafe` blocks."
+    ],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [],
+    "stdlib_alternatives": {
+      "printf": "println!"
+    },
+    "semantic_differences": [
+      "Pointer redirection and double pointer updates require unsafe blocks in Rust due to strict alias and lifetime rules."
+    ],
+    "unsafe_required": true,
+    "unsafe_justification": "The program explicitly tests double pointers and pointer redirection across local stack variables, which requires raw pointer manipulation (*mut *mut i32) and unsafe blocks in Rust.",
+    "dependencies": [],
+    "warnings": [
+      "Use of double pointers requires unsafe blocks and careful management of raw pointers."
+    ],
+    "unsupported_features": []
+  },
+  "generation": {
+    "rust_code": "unsafe fn update_value(ptr: *mut *mut i32) {\n    **ptr = 100;\n}\n\nunsafe fn change_pointer(ptr: *mut *mut i32, new_address: *mut i32) {\n    *ptr = new_address;\n}\n\nfn main() {\n    let mut first: i32 = 25;\n    let mut second: i32 = 200;\n\n    let mut p: *mut i32 = &mut first as *mut i32;\n    let pp: *mut *mut i32 = &mut p as *mut *mut i32;\n\n    println!(\"TEST 1: Double pointer\");\n    unsafe {\n        println!(\"Original: {}\", **pp);\n    }\n\n    unsafe {\n        update_value(pp);\n    }\n    println!(\"Updated: {}\", first);\n\n    println!(\"\\nTEST 2: Pointer address update\");\n    unsafe {\n        println!(\"Before: {}\", *p);\n        change_pointer(&mut p as *mut *mut i32, &mut second as *mut i32);\n        println!(\"After: {}\", *p);\n    }\n\n    println!(\"\\nTEST 3: Pointer-to-pointer dereference\");\n    unsafe {\n        **pp = 500;\n    }\n    println!(\"Second: {}\", second);\n}",
+    "explanation": "Translated the C program utilizing raw pointers (*mut i32 and *mut *mut i32) to strictly model C-style double pointers, pointer redirection, and stack variable mutability. All pointer modifications are encapsulated within unsafe blocks to adhere to Rust safety requirements while maintaining exact behavioral equivalence to the original C code.",
+    "unsafe_used": true,
+    "notes": [
+      "Raw pointers and unsafe blocks were necessary to faithfully replicate C-style double pointer redirection and aliasing.",
+      "Preserved all stdout output strings and formats."
+    ]
+  },
+  "gemini_review": {
+    "approved": true,
+    "confidence": 98,
+    "summary": "The generated Rust code accurately models the pointer-to-pointer redirection and stack mutation behaviors of the original C program. It correctly employs raw pointers (*mut i32 and *mut *mut i32) inside unsafe blocks to replicate C's arbitrary pointer manipulation without triggering borrow checker violations.",
+    "correctness_risks": [],
+    "missing_behaviors": [],
+    "memory_safety_concerns": [],
+    "compatibility_concerns": [],
+    "suggested_fixes": [],
+    "suggested_test_cases": [
+      "Verify exact stdout formatting matches the original C binary for Test 1, Test 2, and Test 3.",
+      "Verify that second is correctly modified to 500 in Test 3 after the pointer has been redirected from first to second."
+    ]
+  },
+  "token_usage": {
+    "prompt_tokens": 15441,
+    "completion_tokens": 3691,
+    "total_tokens": 19132
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": null
+}

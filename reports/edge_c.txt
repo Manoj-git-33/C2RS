@@ -1,0 +1,28 @@
+TEST 1: Empty list
+NULL
+Search 10: -1
+NULL
+
+TEST 2: Single node
+50 -> NULL
+NULL
+
+TEST 3: Delete middle node
+10 -> 20 -> 30 -> NULL
+10 -> 30 -> NULL
+
+TEST 4: Delete tail node
+10 -> NULL
+
+TEST 5: Delete head node
+NULL
+
+TEST 6: Duplicate values
+100 -> 200 -> 100 -> NULL
+Search 100: 0
+
+TEST 7: Delete missing value
+100 -> 200 -> 100 -> NULL
+
+TEST 8: Reverse multiple nodes
+100 -> 200 -> 100 -> NULL
