@@ -1,0 +1,394 @@
+{
+  "original_c_file": "switch_fallthrough.c",
+  "generated_rust_file": "switch_fallthrough.rs",
+  "migration_timestamp": "2026-12-13T12:47:16.113036+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "switch_fallthrough.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\control_flow_tests\\switch_fallthrough.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "scanf",
+          "printf"
+        ],
+        "line_start": 3,
+        "line_end": 23
+      }
+    ],
+    "variables": [
+      "choice"
+    ],
+    "variable_details": [
+      {
+        "name": "choice",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "conditionals",
+      "functions",
+      "io"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [
+      "Checking the return value of scanf to ensure exactly one item is successfully parsed before proceeding"
+    ],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Rust's match construct does not allow automatic fallthrough between arms like C's switch statement does, requiring explicit syntax or restructuring when translating."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 5,
+        "column": 9
+      }
+    ],
+    "parse_success": true,
+    "program_summary": "The program reads an integer choice from standard input, validates that the read was successful, and then executes a switch statement with intentional fallthrough behavior across cases 1, 2, and 3."
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32"
+    },
+    "function_mappings": {
+      "printf": "println!",
+      "scanf": "std::io::stdin().read_line()"
+    },
+    "struct_mappings": {},
+    "ownership_patterns": [
+      "Use standard stack allocation for primitive values (choice: i32).",
+      "Read standard input using safe owned String buffers via std::io::stdin().read_line()."
+    ],
+    "pointer_conversions": [
+      "Eliminate raw pointer usage entirely. Replace C's mutable reference passing in scanf with safe Rust expression parsing from stdin."
+    ],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [
+      "std::io",
+      "std::process"
+    ],
+    "stdlib_alternatives": {
+      "printf": "println!",
+      "scanf": "std::io::stdin().read_line() combined with .trim().parse::<i32>()"
+    },
+    "semantic_differences": [
+      "C's switch fallthrough is not natively supported in Rust's match statement. Fallthrough behavior must be replicated explicitly by grouping statements or structuring the match arms.",
+      "scanf whitespace token skipping and error reporting differ from line-based reading with read_line and parse. To preserve behavior, parsing must successfully extract an i32 token from input."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "Ensure input parsing robustly handles whitespace and non-integer inputs identically to scanf(\"%d\", ...)."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": [
+      "unused import: `Write`",
+      "1 warning emitted"
+    ]
+  },
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 8,
+    "passed_tests": 8,
+    "failed_tests": 0,
+    "results": [
+      {
+        "test_case": {
+          "name": "normal_choice_1",
+          "category": "normal input",
+          "stdin_data": "1\n",
+          "args": [],
+          "description": "Tests choice 1 which should trigger fallthrough for cases 1, 2, and 3."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "One\nTwo\nThree\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "One\nTwo\nThree\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "normal_choice_2",
+          "category": "normal input",
+          "stdin_data": "2\n",
+          "args": [],
+          "description": "Tests choice 2 which should trigger fallthrough for cases 2 and 3."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Two\nThree\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Two\nThree\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "normal_choice_3",
+          "category": "normal input",
+          "stdin_data": "3\n",
+          "args": [],
+          "description": "Tests choice 3 which executes only case 3."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Three\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Three\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_choice_zero",
+          "category": "zero values",
+          "stdin_data": "0\n",
+          "args": [],
+          "description": "Tests zero value which should fall into the default case."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_choice_negative",
+          "category": "negative values",
+          "stdin_data": "-1\n",
+          "args": [],
+          "description": "Tests negative input which should fall into the default case."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_choice_large",
+          "category": "boundary values",
+          "stdin_data": "999\n",
+          "args": [],
+          "description": "Tests a large positive number which should fall into the default case."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_input_alpha",
+          "category": "invalid input",
+          "stdin_data": "abc\n",
+          "args": [],
+          "description": "Tests non-integer input to verify scanf failure handling."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "empty_input",
+          "category": "empty input",
+          "stdin_data": "",
+          "args": [],
+          "description": "Tests completely empty input stream to verify scanf failure handling."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "summary": "Rust compiled cleanly and passed 8/8 differential tests against the original C binary. (Empirical differential verification; not a formal mathematical proof.)",
+    "unresolved_differences": [],
+    "memory_safety_notes": [],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "unused import: `Write`",
+    "1 warning emitted",
+    "Ensure input parsing robustly handles whitespace and non-integer inputs identically to scanf(\"%d\", ...)."
+  ],
+  "manual_review_requirements": [],
+  "error_message": null
+}

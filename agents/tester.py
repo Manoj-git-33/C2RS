@@ -11,6 +11,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from core.branch_coverage import BranchCoverageAnalyzer
 from core.execution_manager import ExecutionManager
 from core.llm_client import LLMClient
 from models.analysis_models import CAnalysisReport
@@ -33,6 +34,8 @@ class GeneratedTestCases(BaseModel):
 class TesterAgent:
     """Compiles the original C program with GCC and runs differential tests against Rust."""
 
+    __test__ = False
+
     def __init__(
         self,
         execution_manager: ExecutionManager,
@@ -42,6 +45,42 @@ class TesterAgent:
         self.execution_manager = execution_manager
         self.llm_client = llm_client
         self.gcc_path = gcc_path
+
+    def compile_c_project(
+        self,
+        c_files: list[Path],
+        include_dirs: list[Path],
+        workdir: Path,
+        binary_name: str = "project_c",
+    ) -> tuple[Optional[Path], Optional[str], float]:
+        """Compile a multi-file C project using GCC inside workdir."""
+        proj_dir = workdir / "c_project"
+        proj_dir.mkdir(parents=True, exist_ok=True)
+        local_sources: list[str] = []
+        for src in c_files:
+            dest = proj_dir / src.name
+            shutil.copy2(src, dest)
+            local_sources.append(str(dest))
+
+        # Copy headers from include_dirs so relative #include "..." resolves cleanly
+        include_flags: list[str] = []
+        for inc in include_dirs:
+            for hdr in inc.glob("*.h"):
+                shutil.copy2(hdr, proj_dir / hdr.name)
+            include_flags.extend(["-I", str(proj_dir)])
+
+        ext = ".exe" if os.name == "nt" else ""
+        c_binary = proj_dir / f"{binary_name}{ext}"
+        cmd = [self.gcc_path, *local_sources, *include_flags, "-o", str(c_binary)]
+
+        t0 = time.perf_counter()
+        outcome = self.execution_manager.run_command(cmd=cmd, cwd=proj_dir, timeout_seconds=30)
+        elapsed = round(time.perf_counter() - t0, 4)
+
+        if outcome.executed and outcome.exit_code == 0 and c_binary.exists():
+            return c_binary, None, elapsed
+        err = outcome.error_message or outcome.stderr or "GCC multi-file compilation failed"
+        return None, err.strip(), elapsed
 
     def compile_c(
         self, c_source_path: Path, workdir: Path
@@ -69,33 +108,70 @@ class TesterAgent:
         c_source_path: Path,
         analysis: CAnalysisReport,
     ) -> list[TestCase]:
-        """Generate deterministic test cases covering normal, boundary, zero, negative, invalid, empty."""
+        """Generate deterministic test cases covering all applicable testing categories."""
+        source_code = c_source_path.read_text(encoding="utf-8", errors="replace")
         unchecked_scanf = self._has_unchecked_scanf(c_source_path)
+        uses_stdin = any(
+            op in analysis.io_operations for op in ("scanf", "fgets", "getchar", "fscanf")
+        ) or ("scanf" in source_code or "fgets" in source_code or "getchar" in source_code)
+        uses_argv = "argc" in source_code and "argv" in source_code
+
+        if not uses_stdin and not uses_argv:
+            # Program takes no external input; 1 deterministic run + category metadata
+            return self._default_test_cases(
+                analysis, unchecked_scanf=unchecked_scanf, uses_stdin=False, uses_argv=False
+            )
+
         if self.llm_client is not None:
-            source_code = c_source_path.read_text(encoding="utf-8", errors="replace")
+            active_categories = ["normal_execution", "boundary_testing", "arithmetic"]
+            if "conditionals" in analysis.constructs or "loops" in analysis.constructs:
+                active_categories.append("control_flow")
+            if "arrays" in analysis.constructs:
+                active_categories.append("arrays")
+            if analysis.pointers:
+                active_categories.append("pointers")
+            if analysis.dynamic_memory:
+                active_categories.append("memory")
+            if len(analysis.functions) > 1:
+                active_categories.append("functions")
+
             if unchecked_scanf:
                 input_guidance = (
                     "NOTE: This C program uses `scanf` without checking its return value. "
                     "Empty or non-numeric stdin triggers C Undefined Behavior (uninitialized stack reads) "
-                    "that safe Rust intentionally prevents. Therefore, generate 5-6 deterministic "
-                    "valid-format test cases covering: normal positive values, zero values, "
-                    "zero divisor/boundary values, negative values, and mixed signs. "
+                    "that safe Rust intentionally prevents. Therefore, generate 6-8 deterministic "
+                    "valid-format test cases covering: " + ", ".join(active_categories) + ". "
                     "Do NOT include empty or malformed non-numeric inputs."
                 )
             else:
+                active_categories.append("invalid_inputs")
                 input_guidance = (
-                    "Include: normal input, boundary values, zero values, negative values (if applicable), "
-                    "invalid input, and empty input."
+                    "Generate 7-10 deterministic differential test cases covering ALL of these categories: "
+                    + ", ".join(active_categories)
+                    + ". Include: normal values, boundary min/max values, zero/negative values, "
+                    "branch-specific inputs (every switch/if branch), invalid input, and empty input."
                 )
+
+            if uses_argv:
+                input_guidance += " Populate `args` (CLI arguments) as well as `stdin_data` where needed."
+
+            branches, _ = BranchCoverageAnalyzer().extract_branches(c_source_path)
+            branch_list_text = "\n".join(
+                f"- Line {b.line} ({b.kind}): {b.description}" for b in branches
+            ) or "- None"
 
             prompt = (
                 "Generate deterministic differential test cases for this C program.\n"
                 f"{input_guidance}\n"
+                "Target EVERY branch listed below so that each `if`, `else if`, `else`, `switch case`, "
+                "`default`, and loop body is exercised by at least one test case.\n"
+                "Set each test's `category` to one of the category names above.\n"
                 "Format `stdin_data` with explicit newlines matching what `scanf`/`fgets` expects.\n"
                 "IMPORTANT: If a test case specifies a count `n` (e.g., array length), you MUST provide "
                 "all `n` elements in `stdin_data`. For `boundary_max_size`, NEVER send `\"100\\n\"` without "
                 "100 numbers — instead either include all 100 space-separated numbers or test `n = 101` for "
                 "the upper-bound rejection check.\n\n"
+                f"Extracted C Branches to Cover:\n{branch_list_text}\n\n"
                 f"Analysis:\n{analysis.model_dump_json(indent=2)}\n\n"
                 f"C Source:\n```c\n{source_code}\n```"
             )
@@ -106,11 +182,16 @@ class TesterAgent:
                     system_instruction="You are a QA engineer designing deterministic differential tests.",
                 )
                 if generated.test_cases:
-                    return generated.test_cases
+                    return self._ensure_max_size_array_test(generated.test_cases)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("LLM test case generation failed, using fallback fixtures: %s", exc)
 
-        return self._default_test_cases(analysis, unchecked_scanf=unchecked_scanf)
+        return self._default_test_cases(
+            analysis,
+            unchecked_scanf=unchecked_scanf,
+            uses_stdin=uses_stdin,
+            uses_argv=uses_argv,
+        )
 
     def run_differential_tests(
         self,
@@ -180,6 +261,15 @@ class TesterAgent:
             else:
                 failed += 1
 
+        branch_cov = BranchCoverageAnalyzer().measure_coverage(
+            c_file_path=c_source_path,
+            test_cases=cases,
+            execution_manager=self.execution_manager,
+            workdir=workdir,
+            gcc_path=self.gcc_path,
+        )
+
+        categories = sorted({r.test_case.category for r in results if r.test_case.category})
         return TestSuiteResult(
             c_compiled=True,
             c_compile_time_seconds=c_compile_time,
@@ -188,6 +278,8 @@ class TesterAgent:
             passed_tests=passed,
             failed_tests=failed,
             nondeterministic_detected=analysis.has_nondeterminism,
+            categories_covered=categories,
+            branch_coverage=branch_cov,
             testing_limitations=limitations,
             results=results,
         )
@@ -246,33 +338,74 @@ class TesterAgent:
         checked = re.search(r"(?:if|while|=)\s*\(?[^;]*\bscanf\s*\(", text)
         return checked is None
 
+
+    @staticmethod
+    def _ensure_max_size_array_test(test_cases: list[TestCase]) -> list[TestCase]:
+        """Ensure the 100-element boundary test supplies all array elements."""
+        max_size = 100
+        stdin_data = (
+            f"{max_size}\n"
+            + " ".join(str(i) for i in range(1, max_size + 1))
+            + "\n"
+        )
+
+        for index, case in enumerate(test_cases):
+            if "max_size" in case.name.lower():
+                test_cases[index] = case.model_copy(
+                    update={"stdin_data": stdin_data}
+                )
+                return test_cases
+
+        test_cases.append(
+            TestCase(
+                name="boundary_testing_max_size",
+                category="boundary_testing",
+                stdin_data=stdin_data,
+            )
+        )
+        return test_cases
+
+
     @staticmethod
     def _default_test_cases(
         analysis: CAnalysisReport,
         unchecked_scanf: bool = False,
+        uses_stdin: bool = True,
+        uses_argv: bool = False,
     ) -> list[TestCase]:
         """Deterministic fallback test suite when LLM test generation is unavailable."""
-        if "scanf" in analysis.io_operations or "fgets" in analysis.io_operations:
+        if uses_argv and not uses_stdin:
+            return [
+                TestCase(name="no_args", category="boundary_testing", args=[]),
+                TestCase(name="normal_args", category="normal_execution", args=["10", "5"]),
+                TestCase(name="negative_args", category="arithmetic", args=["-10", "2"]),
+                TestCase(name="invalid_args", category="invalid_inputs", args=["abc"]),
+            ]
+
+        if uses_stdin or "scanf" in analysis.io_operations or "fgets" in analysis.io_operations:
             if "arrays" in analysis.constructs or "dynamic_memory" in analysis.constructs:
                 cases = [
-                    TestCase(name="normal_array", category="normal", stdin_data="3\n10 20 30\n"),
-                    TestCase(name="single_zero", category="zero", stdin_data="1\n0\n"),
-                    TestCase(name="negative_elements", category="negative", stdin_data="3\n-5 0 5\n"),
-                    TestCase(name="zero_count", category="boundary", stdin_data="0\n"),
+                    TestCase(name="normal_array", category="arrays", stdin_data="3\n10 20 30\n"),
+                    TestCase(name="single_element", category="boundary_testing", stdin_data="1\n42\n"),
+                    TestCase(name="single_zero", category="arithmetic", stdin_data="1\n0\n"),
+                    TestCase(name="negative_elements", category="control_flow", stdin_data="3\n-5 0 5\n"),
+                    TestCase(name="zero_count", category="boundary_testing", stdin_data="0\n"),
                 ]
             else:
                 cases = [
-                    TestCase(name="normal_positive", category="normal", stdin_data="45\n5\n"),
-                    TestCase(name="zero_divisor", category="zero", stdin_data="50\n0\n"),
-                    TestCase(name="negative_value", category="negative", stdin_data="-20\n4\n"),
-                    TestCase(name="both_zero", category="boundary", stdin_data="0\n0\n"),
+                    TestCase(name="normal_positive", category="normal_execution", stdin_data="45\n5\n"),
+                    TestCase(name="zero_divisor", category="control_flow", stdin_data="50\n0\n"),
+                    TestCase(name="negative_value", category="arithmetic", stdin_data="-20\n4\n"),
+                    TestCase(name="both_zero", category="boundary_testing", stdin_data="0\n0\n"),
+                    TestCase(name="large_values", category="boundary_testing", stdin_data="100000\n25000\n"),
                 ]
             if not unchecked_scanf:
                 cases.extend([
-                    TestCase(name="invalid_input", category="invalid", stdin_data="abc\nxyz\n"),
-                    TestCase(name="empty_input", category="empty", stdin_data=""),
+                    TestCase(name="invalid_input", category="invalid_inputs", stdin_data="abc\nxyz\n"),
+                    TestCase(name="empty_input", category="invalid_inputs", stdin_data=""),
                 ])
             return cases
+
         return [
-            TestCase(name="default_run", category="normal", stdin_data=""),
+            TestCase(name="default_execution", category="normal_execution", stdin_data=""),
         ]

@@ -16,6 +16,7 @@ from agents.verifier import VerifierAgent
 from config.settings import Settings
 from core.execution_manager import ExecutionManager
 from core.llm_client import LLMClient
+from core.migration_validator import MigrationValidator
 from core.state_manager import StateManager
 from models.analysis_models import CAnalysisReport
 from models.migration_models import (
@@ -24,6 +25,7 @@ from models.migration_models import (
     MigrationPlan,
     MigrationRecord,
     MigrationState,
+    RepairHistoryEntry,
     VerificationResult,
     VerificationStatus,
 )
@@ -47,6 +49,7 @@ class MigrationSummary:
     md_report_path: Optional[Path] = None
     c_line_count: int = 0
     rust_line_count: int = 0
+    validation_passed: bool = True
 
 
 ProgressCallback = Callable[[int, int, str], None]
@@ -92,7 +95,7 @@ class OrchestratorAgent:
             self.progress_callback(step, total, message)
 
     def migrate_file(self, c_file_path: Path) -> MigrationSummary:
-        """Execute the full 7-stage migration pipeline for a single C source file."""
+        """Execute the Gemini-driven C-to-Rust migration and verification pipeline."""
         record = self.state_manager.create_record(c_file_path)
         workdir = self.execution_manager.create_isolated_workspace(prefix=c_file_path.stem)
 
@@ -102,10 +105,11 @@ class OrchestratorAgent:
         compilation: Optional[CompilationResult] = None
         test_suite: Optional[TestSuiteResult] = None
         verification: Optional[VerificationResult] = None
+        validation_passed = True
 
         try:
             # Stage 1: Analyze C source
-            self._emit(1, 7, "Analysing C source...")
+            self._emit(1, 6, "Analysing C source...")
             self.state_manager.transition(record, MigrationState.ANALYZING)
             analysis = self.analyzer.analyze(c_file_path)
             if not analysis.parse_success:
@@ -113,12 +117,12 @@ class OrchestratorAgent:
             self.state_manager.transition(record, MigrationState.ANALYSIS_COMPLETED)
 
             # Stage 2: Plan migration
-            self._emit(2, 7, "Preparing migration plan...")
+            self._emit(2, 6, "Preparing migration plan...")
             self.state_manager.transition(record, MigrationState.PLANNING)
             plan = self.planner.plan(c_file_path, analysis)
 
             # Stage 3: Generate Rust code
-            self._emit(3, 7, "Generating Rust code...")
+            self._emit(3, 6, "Generating Rust code with Gemini...")
             self.state_manager.transition(record, MigrationState.MIGRATING)
             generated, rust_path = self.migrator.migrate(
                 c_file_path=c_file_path,
@@ -129,15 +133,79 @@ class OrchestratorAgent:
             record.rust_file = rust_path.name
             record.rust_path = str(rust_path.resolve())
 
+            # Stage 3b: Validate generated Rust against Migration Plan / Decision Table
+            validator = MigrationValidator()
+            val_result = validator.validate(generated.rust_code, plan)
+            if val_result.passed:
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="validation",
+                        attempt=1,
+                        outcome="SUCCESS",
+                        summary="Generated Rust matches Migration Plan",
+                    )
+                )
+            else:
+                issue_msgs = [i.message for i in val_result.issues]
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="validation",
+                        attempt=1,
+                        outcome="FAILED",
+                        summary="; ".join(issue_msgs[:2]),
+                    )
+                )
+                if self.settings.max_compile_retries > 0:
+                    generated = self.migrator.fix_validation_issues(
+                        c_file_path=c_file_path,
+                        rust_path=rust_path,
+                        issues_summary=issue_msgs,
+                        plan=plan,
+                        repair_history=record.repair_history,
+                    )
+                    val_recheck = validator.validate(generated.rust_code, plan)
+                    validation_passed = val_recheck.passed
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="validation",
+                            attempt=2,
+                            outcome="SUCCESS" if val_recheck.passed else "FAILED",
+                            summary=(
+                                "Plan validation passed after repair"
+                                if val_recheck.passed
+                                else "; ".join(i.message for i in val_recheck.issues[:2])
+                            ),
+                        )
+                    )
+                else:
+                    validation_passed = False
+
             # Stage 4: Compile Rust with bounded correction retries
-            self._emit(4, 7, "Compiling Rust...")
+            self._emit(4, 6, "Compiling Rust...")
             self.state_manager.transition(record, MigrationState.COMPILING)
             max_attempts = 1 + self.settings.max_compile_retries
             for attempt in range(1, max_attempts + 1):
                 record.compile_attempts = attempt
                 compilation = self.compiler.compile(rust_path, workdir=workdir, attempt=attempt)
                 if compilation.compiled:
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="compilation",
+                            attempt=attempt,
+                            outcome="SUCCESS",
+                            summary="Compilation Successful",
+                        )
+                    )
                     break
+                err_summary = "; ".join(e.message for e in compilation.errors[:2]) or "Compilation Failed"
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="compilation",
+                        attempt=attempt,
+                        outcome="FAILED",
+                        summary=err_summary,
+                    )
+                )
                 if all(e.type in ("toolchain_error", "io_error") for e in compilation.errors):
                     logger.warning("Toolchain/IO error detected; skipping LLM code repair.")
                     break
@@ -147,10 +215,11 @@ class OrchestratorAgent:
                         rust_path=rust_path,
                         compilation_result=compilation,
                         plan=plan,
+                        repair_history=record.repair_history,
                     )
 
             # Stage 5: Automated differential testing
-            self._emit(5, 7, "Running automated tests...")
+            self._emit(5, 6, "Running automated tests...")
             self.state_manager.transition(record, MigrationState.TESTING)
             rust_bin = Path(compilation.binary_path) if compilation and compilation.binary_path else None
             cases = (
@@ -174,16 +243,31 @@ class OrchestratorAgent:
                 and test_suite.failed_tests > 0
                 and self.settings.max_compile_retries > 0
             ):
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="behaviour",
+                        attempt=1,
+                        outcome="FAILED",
+                        summary=f"{test_suite.passed_tests}/{test_suite.total_tests} tests passed before repair",
+                    )
+                )
                 diffs = [
                     f"[{r.test_case.name}] " + "; ".join(r.differences)
                     for r in test_suite.results
                     if not r.behaviourally_equivalent
+                ]
+                passing = [
+                    f"{r.test_case.name} (stdin={r.test_case.stdin_data!r})"
+                    for r in test_suite.results
+                    if r.behaviourally_equivalent
                 ]
                 generated = self.migrator.fix_behavioural_mismatches(
                     c_file_path=c_file_path,
                     rust_path=rust_path,
                     unresolved_differences=diffs,
                     plan=plan,
+                    passing_test_cases=passing,
+                    repair_history=record.repair_history,
                 )
                 re_comp = self.compiler.compile(
                     rust_path, workdir=workdir, attempt=record.compile_attempts + 1
@@ -198,9 +282,35 @@ class OrchestratorAgent:
                         analysis=analysis,
                         test_cases=cases,
                     )
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="behaviour",
+                            attempt=2,
+                            outcome="SUCCESS" if test_suite.failed_tests == 0 else "FAILED",
+                            summary=f"{test_suite.passed_tests}/{test_suite.total_tests} tests passed after repair",
+                        )
+                    )
+                else:
+                    record.repair_history.append(
+                        RepairHistoryEntry(
+                            stage="behaviour",
+                            attempt=2,
+                            outcome="FAILED",
+                            summary="Behavioural repair failed to recompile",
+                        )
+                    )
+            elif test_suite.c_compiled and test_suite.total_tests > 0:
+                record.repair_history.append(
+                    RepairHistoryEntry(
+                        stage="behaviour",
+                        attempt=1,
+                        outcome="SUCCESS",
+                        summary=f"All {test_suite.passed_tests}/{test_suite.total_tests} tests passed",
+                    )
+                )
 
             # Stage 6: Verification
-            self._emit(6, 7, "Verifying migration...")
+            self._emit(6, 6, "Verifying migration...")
             self.state_manager.transition(record, MigrationState.VERIFYING)
             assert compilation is not None
             verification = self.verifier.verify(
@@ -227,7 +337,6 @@ class OrchestratorAgent:
             record.error_message = str(exc)
             self.state_manager.transition(record, MigrationState.FAILED)
         finally:
-            self._emit(7, 7, "Generating report...")
             json_path, md_path = self.state_manager.generate_reports(
                 record=record,
                 analysis=analysis,
@@ -257,4 +366,5 @@ class OrchestratorAgent:
             md_report_path=md_path,
             c_line_count=c_lines,
             rust_line_count=rust_lines,
+            validation_passed=validation_passed,
         )

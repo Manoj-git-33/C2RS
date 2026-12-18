@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from core.clang_parser import ClangParser
 from core.llm_client import LLMClient
+from core.model_context import ModelContextBuilder
 from models.analysis_models import CAnalysisReport
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ class SemanticAnalysisSupplement(BaseModel):
     program_summary: str
     error_handling_patterns: list[str] = Field(default_factory=list)
     additional_migration_risks: list[str] = Field(default_factory=list)
+    memory_safety_risks: list[str] = Field(default_factory=list)
     unsupported_constructs: list[str] = Field(default_factory=list)
 
 
@@ -42,14 +44,19 @@ class AnalyzerAgent:
 
         if self.llm_client is not None:
             source_code = c_file_path.read_text(encoding="utf-8", errors="replace")
+            context = ModelContextBuilder.compose(
+                "semantic_analysis",
+                ModelContextBuilder.json_section("Clang AST Summary", report),
+                ModelContextBuilder.code_section(f"C Source ({report.file})", source_code, "c"),
+            )
             prompt = (
                 "Analyze this C program and its Clang AST summary.\n"
                 "Do not translate it to Rust yet. Summarize what the program does, "
-                "its error-handling behavior, and any subtle C-to-Rust migration risks "
-                "(e.g., integer overflow, division by zero, scanf EOF/buffer behavior, "
-                "pointer aliasing, or unsupported constructs).\n\n"
-                f"AST Summary:\n{report.model_dump_json(indent=2)}\n\n"
-                f"C Source ({report.file}):\n```c\n{source_code}\n```"
+                "its error-handling behavior, and subtle C-to-Rust migration risks "
+                "(including integer overflow, division by zero, input/EOF behavior, "
+                "pointer aliasing, and unsupported constructs). Treat Clang facts as "
+                "structural evidence; do not claim that static analysis proves safety.\n\n"
+                f"{context}"
             )
             try:
                 supplement = self.llm_client.generate_structured(
@@ -64,6 +71,9 @@ class AnalyzerAgent:
                 for risk in supplement.additional_migration_risks:
                     if risk not in report.migration_risks:
                         report.migration_risks.append(risk)
+                for mrisk in supplement.memory_safety_risks:
+                    if mrisk not in report.memory_profile.memory_safety_risks:
+                        report.memory_profile.memory_safety_risks.append(mrisk)
                 for unsup in supplement.unsupported_constructs:
                     if unsup not in report.unsupported_constructs:
                         report.unsupported_constructs.append(unsup)

@@ -23,9 +23,104 @@ class CompilerAgent:
         self,
         execution_manager: ExecutionManager,
         rustc_path: str = "rustc",
+        cargo_path: str = "cargo",
     ) -> None:
         self.execution_manager = execution_manager
         self.rustc_path = rustc_path
+        self.cargo_path = cargo_path
+
+    def compile_cargo(
+        self,
+        cargo_project_dir: Path,
+        crate_name: str,
+        workdir: Path,
+        attempt: int = 1,
+    ) -> CompilationResult:
+        """Compile a multi-file Cargo project in workdir using `cargo build --message-format=json`."""
+        if not (cargo_project_dir / "Cargo.toml").exists():
+            return CompilationResult(
+                compiled=False,
+                errors=[CompilerError(type="io_error", message="Missing Cargo.toml")],
+                attempt=attempt,
+            )
+
+        local_crate = workdir / crate_name
+        if local_crate.exists():
+            shutil.rmtree(local_crate, ignore_errors=True)
+        shutil.copytree(cargo_project_dir, local_crate)
+
+        cmd = [self.cargo_path, "build", "--message-format=json"]
+        t0 = time.perf_counter()
+        outcome = self.execution_manager.run_command(cmd=cmd, cwd=local_crate, timeout_seconds=60)
+        elapsed = round(time.perf_counter() - t0, 4)
+
+        if not outcome.executed and outcome.error_message:
+            return CompilationResult(
+                compiled=False,
+                errors=[CompilerError(type="toolchain_error", message=outcome.error_message)],
+                raw_stderr=outcome.stderr,
+                attempt=attempt,
+                compile_time_seconds=elapsed,
+            )
+
+        errors, warnings = self._parse_cargo_json(outcome.stdout)
+        if not errors:
+            extra_err, extra_warn = self._parse_rustc_json(outcome.stderr)
+            errors.extend(extra_err)
+            warnings.extend(extra_warn)
+
+        ext = ".exe" if os.name == "nt" else ""
+        binary_path = local_crate / "target" / "debug" / f"{crate_name}{ext}"
+        compiled = outcome.exit_code == 0 and binary_path.exists()
+
+        if not compiled and not errors and outcome.stderr.strip():
+            errors.append(CompilerError(type="compile_error", message=outcome.stderr.strip()))
+
+        return CompilationResult(
+            compiled=compiled,
+            binary_path=str(binary_path) if compiled else None,
+            errors=errors,
+            warnings=warnings,
+            raw_stderr=outcome.stderr,
+            attempt=attempt,
+            compile_time_seconds=elapsed,
+        )
+
+    def _parse_cargo_json(self, stdout: str) -> tuple[list[CompilerError], list[str]]:
+        """Extract compiler-message diagnostics from `cargo build --message-format=json`."""
+        errors: list[CompilerError] = []
+        warnings: list[str] = []
+        for line in stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                outer = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if outer.get("reason") != "compiler-message":
+                continue
+            msg_obj = outer.get("message") or {}
+            level = msg_obj.get("level")
+            message = msg_obj.get("message", "")
+            code_obj = msg_obj.get("code")
+            code = code_obj.get("code") if isinstance(code_obj, dict) else None
+            spans = msg_obj.get("spans") or []
+            p_line = spans[0].get("line_start") if spans and isinstance(spans[0], dict) else None
+            p_col = spans[0].get("column_start") if spans and isinstance(spans[0], dict) else None
+            if level == "error":
+                errors.append(
+                    CompilerError(
+                        type=self._classify_error(message, code),
+                        code=code,
+                        message=message,
+                        line=p_line,
+                        column=p_col,
+                    )
+                )
+            elif level == "warning" and message:
+                warnings.append(message)
+        return errors, warnings
 
     def compile(
         self,

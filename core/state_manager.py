@@ -78,12 +78,19 @@ class StateManager:
                 "errors": [e.model_dump() for e in compilation.errors] if compilation else [],
                 "warnings": compilation.warnings if compilation else [],
             },
+            "repair_history": [h.model_dump() for h in record.repair_history],
             "testing_summary": {
                 "c_compiled": test_suite.c_compiled if test_suite else False,
                 "rust_compiled": test_suite.rust_compiled if test_suite else False,
                 "total_tests": test_suite.total_tests if test_suite else 0,
                 "passed_tests": test_suite.passed_tests if test_suite else 0,
                 "failed_tests": test_suite.failed_tests if test_suite else 0,
+                "categories_covered": test_suite.categories_covered if test_suite else [],
+                "branch_coverage": (
+                    test_suite.branch_coverage.model_dump()
+                    if test_suite and test_suite.branch_coverage
+                    else None
+                ),
                 "results": [r.model_dump() for r in test_suite.results] if test_suite else [],
                 "limitations": test_suite.testing_limitations if test_suite else [],
             },
@@ -136,11 +143,30 @@ class StateManager:
             f"- **Total Tests:** {test_suite.total_tests if test_suite else 0}",
             f"- **Passed:** {test_suite.passed_tests if test_suite else 0}",
             f"- **Failed:** {test_suite.failed_tests if test_suite else 0}",
+            f"- **Test Categories:** {', '.join(test_suite.categories_covered) if test_suite and test_suite.categories_covered else 'None'}",
             f"- **Final Status:** `{ver_status}`",
             "",
         ]
 
+        if verification:
+            chk = verification.checklist
+            lvl = verification.verification_level.value if verification.verification_level else "FAILED"
+            lines.extend([
+                "## C2RS Verification Scorecard",
+                "| Check | Status |",
+                "|---|---|",
+                f"| Compilation | {chk.compilation} |",
+                f"| Differential Testing | {chk.differential_testing} |",
+                f"| Memory Safety Analysis | {chk.memory_safety_analysis} |",
+                f"| Unsafe Code Review | {chk.unsafe_code_review} |",
+                f"| Edge Case Testing | {chk.edge_case_testing} |",
+                "",
+                f"- **Overall Verification Level:** `{lvl}`",
+                "",
+            ])
+
         if analysis:
+            mp = analysis.memory_profile
             lines.extend([
                 "## Analysis Summary",
                 f"- **Functions:** {', '.join(analysis.functions) or 'None'}",
@@ -148,7 +174,38 @@ class StateManager:
                 f"- **Complexity:** {analysis.complexity}",
                 f"- **Unsupported Constructs:** {', '.join(analysis.unsupported_constructs) or 'None'}",
                 "",
+                "## Memory & Pointer Safety Profile",
+                "| Property | Analysis |",
+                "|---|---|",
+                f"| Pointer usage | {'Yes' if mp.pointer_usage else 'No'} ({len(mp.pointer_declarations)} decls, {mp.pointer_dereference_count} derefs) |",
+                f"| Dynamic allocation | {'Yes' if mp.dynamic_allocation else 'No'} ({mp.allocation_count} allocs: {', '.join(mp.allocation_functions) or 'none'}) |",
+                f"| Memory deallocation | {'Yes' if mp.memory_deallocation else 'No'} ({mp.deallocation_count} free calls) |",
+                f"| Ownership complexity | {mp.ownership_complexity.capitalize()} |",
+                f"| Unsafe Rust potentially required | {'Yes' if mp.unsafe_rust_potentially_required else 'No'} |",
+                f"| Migration risk | {mp.migration_risk_level.capitalize()} |",
+                "",
             ])
+            if mp.memory_safety_risks:
+                lines.append("### Memory-Safety Risks")
+                for mrisk in mp.memory_safety_risks:
+                    lines.append(f"- {mrisk}")
+                lines.append("")
+
+            ub = analysis.ub_report
+            if ub.findings:
+                lines.extend([
+                    "## Undefined Behaviour & Integer Overflow Analysis",
+                    f"- **Categories Flagged:** {', '.join(ub.categories_flagged)}",
+                    f"- **Critical UB Detected:** {ub.has_critical_ub}",
+                    "",
+                    "| Category | Severity | Line | Finding | Rust Implication |",
+                    "|---|---|---|---|---|",
+                ])
+                for f in ub.findings:
+                    lines.append(
+                        f"| {f.category} | {f.severity} | {f.line or '-'} | {f.message} | {f.rust_implication} |"
+                    )
+                lines.append("")
 
         if plan:
             lines.extend([
@@ -158,6 +215,43 @@ class StateManager:
                 f"- **Unsafe Required:** {plan.unsafe_required}",
                 "",
             ])
+            if plan.decision_table:
+                lines.extend([
+                    "### Migration Decision Table",
+                    "| C Construct | Planned Rust Representation | Ownership | Nullable | Mutable | Reason |",
+                    "|---|---|---|---|---|---|",
+                ])
+                for dec in plan.decision_table:
+                    lines.append(
+                        f"| `{dec.c_construct}` | `{dec.planned_rust_representation}` | "
+                        f"{dec.ownership_mode} | {dec.nullable} | {dec.mutable} | {dec.reason} |"
+                    )
+                lines.append("")
+
+        if record.repair_history:
+            lines.append("## Repair History")
+            for idx, entry in enumerate(record.repair_history, start=1):
+                lines.append(
+                    f"{idx}. **{entry.stage.capitalize()} (Attempt {entry.attempt})** -> "
+                    f"`{entry.outcome}`: {entry.summary}"
+                )
+            lines.append("")
+
+        if test_suite and test_suite.branch_coverage and test_suite.branch_coverage.total_branches > 0:
+            bc = test_suite.branch_coverage
+            lines.extend([
+                "## C2RS Branch Coverage Report",
+                f"- **Total Branches Identified:** {bc.total_branches}",
+                f"- **Branches Executed:** {bc.executed_branches}",
+                f"- **Uncovered Branches:** {bc.uncovered_branches}",
+                f"- **Branch Coverage:** {bc.coverage_percent}%",
+                "",
+            ])
+            if bc.uncovered_details:
+                lines.append("### Uncovered Branches")
+                for item in bc.uncovered_details:
+                    lines.append(f"- {item}")
+                lines.append("")
 
         if test_suite and test_suite.results:
             lines.append("## Differential Test Results")
@@ -169,6 +263,14 @@ class StateManager:
                     f"{res.output_equivalent} | {res.exit_code_equivalent} | "
                     f"{res.behaviourally_equivalent} |"
                 )
+            lines.append("")
+
+        if verification and (verification.resolved_ub_findings or verification.unresolved_ub_findings):
+            lines.append("## UB Resolution Summary")
+            for item in verification.resolved_ub_findings:
+                lines.append(f"- **Resolved:** {item}")
+            for item in verification.unresolved_ub_findings:
+                lines.append(f"- **Unresolved:** {item}")
             lines.append("")
 
         if warnings:

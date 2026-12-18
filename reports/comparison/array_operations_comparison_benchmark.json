@@ -1,0 +1,45 @@
+{
+  "benchmark_type": "same_source_dual_mode_comparison",
+  "generated_at": "2026-12-18T06:18:22.157859+00:00",
+  "source_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\examples\\intermediate\\array_operations.c",
+  "gemini_only": {
+    "success": true,
+    "elapsed_seconds": 15.1633,
+    "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\output\\gemini_only\\array_operations.rs",
+    "source_lines": 37,
+    "rust_lines": 57,
+    "review_approved": true,
+    "review_confidence": 95,
+    "token_usage": {
+      "prompt_tokens": 18480,
+      "completion_tokens": 3877,
+      "total_tokens": 22357
+    },
+    "compiler_run": false,
+    "runtime_tests_run": false,
+    "report_json": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\reports\\gemini_only\\array_operations_gemini_only_report.json",
+    "report_markdown": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\reports\\gemini_only\\array_operations_gemini_only_report.md"
+  },
+  "verified_c2rs": {
+    "success": true,
+    "state": "COMPLETED",
+    "elapsed_seconds": 30.2203,
+    "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\output\\verified\\array_operations.rs",
+    "source_lines": 37,
+    "rust_lines": 52,
+    "compiled": true,
+    "tests_total": 10,
+    "tests_passed": 10,
+    "tests_failed": 0,
+    "branch_coverage_percent": 71.4,
+    "verification_status": "VERIFIED",
+    "report_json": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\reports\\verified\\array_operations_report.json",
+    "report_markdown": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\reports\\verified\\array_operations_report.md"
+  },
+  "interpretation": [
+    "Gemini-only results are AI-reviewed and are not compiler/runtime verified.",
+    "Verified C2RS results use independent compilation and differential testing.",
+    "Elapsed times are end-to-end and may vary with model/API latency and retries.",
+    "Do not compare review confidence with test pass rate as if they were the same metric."
+  ]
+}

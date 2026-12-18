@@ -1,0 +1,495 @@
+{
+  "original_c_file": "pointer_operations.c",
+  "generated_rust_file": "pointer_operations.rs",
+  "migration_timestamp": "2026-12-09T17:06:57.444316+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "pointer_operations.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\advanced\\pointer_operations.c",
+    "functions": [
+      "swap",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "swap",
+        "return_type": "void",
+        "parameters": [
+          "int * x",
+          "int * y"
+        ],
+        "calls": [],
+        "line_start": 4,
+        "line_end": 8
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "scanf",
+          "printf",
+          "malloc",
+          "fprintf",
+          "__acrt_iob_func",
+          "free",
+          "swap"
+        ],
+        "line_start": 10,
+        "line_end": 42
+      }
+    ],
+    "variables": [
+      "tmp",
+      "n",
+      "values",
+      "i"
+    ],
+    "variable_details": [
+      {
+        "name": "tmp",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "n",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "values",
+        "data_type": "int *",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int",
+      "void"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "conditionals",
+      "dynamic_memory",
+      "functions",
+      "io",
+      "loops",
+      "pointers"
+    ],
+    "dependencies": [
+      "stdio.h",
+      "stdlib.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "fprintf",
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [
+      "Checks the return value of scanf to ensure valid input parsing",
+      "Checks malloc return value for NULL to handle allocation failures",
+      "Frees dynamically allocated memory and exits with a non-zero status upon encountering invalid input during array population"
+    ],
+    "pointers": true,
+    "dynamic_memory": true,
+    "has_nondeterminism": false,
+    "complexity": "advanced",
+    "migration_risks": [
+      "Manual malloc/free must be replaced with Rust ownership (Vec/Box)",
+      "Pointer semantics require safe Rust references/slices or raw pointers",
+      "Integer overflow during calculation of malloc size if n is very large",
+      "Manual memory management with malloc and free which should be replaced with safe Rust collections like Vec",
+      "Raw pointer manipulation in the swap function which translates better to mutable references or safe indexing in Rust",
+      "Potential undefined behavior or logic issues if scanf leaves invalid characters in the input stream buffer"
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 12,
+        "column": 9
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 24,
+        "column": 13
+      }
+    ],
+    "parse_success": true,
+    "program_summary": "The program reads an integer count from standard input, dynamically allocates an array of integers of that size, populates the array using user input, swaps the first and last elements if the count is at least 2, prints the resulting array, and frees the allocated memory."
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "void": "()"
+    },
+    "function_mappings": {
+      "swap": "pub fn swap(x: &mut i32, y: &mut i32)",
+      "main": "fn main()"
+    },
+    "struct_mappings": {},
+    "ownership_patterns": [
+      "Use safe mutable references (&mut i32) in swap instead of raw pointers.",
+      "Replace raw pointer buffer with a safe growable Vec<i32> owned locally in main."
+    ],
+    "pointer_conversions": [
+      "Convert C pointer parameters in swap(int *x, int *y) to Rust mutable references (&mut i32).",
+      "Replace manual heap pointer indexing values[i] with safe Rust slice or Vec indexing values[i]."
+    ],
+    "memory_strategy": "Heap allocation using Vec<i32> managed by Rust's ownership and borrowing system, avoiding manual malloc/free.",
+    "rust_imports": [
+      "std::io",
+      "std::io::Write"
+    ],
+    "stdlib_alternatives": {
+      "malloc": "Vec::with_capacity or vec![0; n]",
+      "free": "Automatic drop via RAII",
+      "printf": "println! or print!",
+      "scanf": "std::io::stdin().read_line() combined with parse::<i32>()",
+      "fprintf": "eprintln!"
+    },
+    "semantic_differences": [
+      "C scanf whitespace/token parsing must be simulated carefully using string splitting or line reading with parse.",
+      "Integer overflow behavior on allocation size can be handled safely using checked arithmetic or standard vector sizing."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "Ensure standard output is explicitly flushed if prompts are added later.",
+      "Handle potential parsing errors robustly to match C scanf failure exit codes."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 9,
+    "passed_tests": 9,
+    "failed_tests": 0,
+    "results": [
+      {
+        "test_case": {
+          "name": "normal_input",
+          "category": "normal",
+          "stdin_data": "4\n10 20 30 40\n",
+          "args": [],
+          "description": "Tests normal array creation, swapping of first and last elements, and printing."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "40 20 30 10 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "40 20 30 10 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "single_element",
+          "category": "boundary",
+          "stdin_data": "1\n42\n",
+          "args": [],
+          "description": "Tests array of size 1 where n >= 2 condition is false, no swap occurs."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "42 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "42 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "two_elements",
+          "category": "boundary",
+          "stdin_data": "2\n5 10\n",
+          "args": [],
+          "description": "Tests array of size 2, exactly swapping the two elements."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "10 5 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "10 5 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "zero_count",
+          "category": "zero",
+          "stdin_data": "0\n",
+          "args": [],
+          "description": "Tests zero count which should be rejected by n <= 0 check."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "negative_count",
+          "category": "negative",
+          "stdin_data": "-5\n",
+          "args": [],
+          "description": "Tests negative count which should be rejected by n <= 0 check."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "negative_values",
+          "category": "negative",
+          "stdin_data": "3\n-10 0 15\n",
+          "args": [],
+          "description": "Tests elements containing negative numbers and zero, ensuring correct swap."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "15 0 -10 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "15 0 -10 \n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_count_string",
+          "category": "invalid",
+          "stdin_data": "abc\n",
+          "args": [],
+          "description": "Tests non-integer input for count."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_array_element",
+          "category": "invalid",
+          "stdin_data": "3\n10 xyz 30\n",
+          "args": [],
+          "description": "Tests non-integer input during array element population."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "empty_input",
+          "category": "empty",
+          "stdin_data": "",
+          "args": [],
+          "description": "Tests completely empty stdin."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid count\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "summary": "Rust compiled cleanly and passed 9/9 differential tests against the original C binary. (Empirical differential verification; not a formal mathematical proof.)",
+    "unresolved_differences": [],
+    "memory_safety_notes": [
+      "Dynamic C allocations were migrated to safe Rust ownership."
+    ],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "Ensure standard output is explicitly flushed if prompts are added later.",
+    "Handle potential parsing errors robustly to match C scanf failure exit codes."
+  ],
+  "manual_review_requirements": [],
+  "error_message": null
+}

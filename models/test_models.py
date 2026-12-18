@@ -45,6 +45,28 @@ class TestCaseResult(BaseModel):
     differences: list[str] = Field(default_factory=list)
 
 
+class BranchInfo(BaseModel):
+    """Single conditional or loop branch extracted from the C AST."""
+
+    branch_id: str
+    file: str
+    line: int
+    kind: str  # if, else_if, else, switch_case, switch_default, loop_entry
+    description: str
+
+
+class BranchCoverageReport(BaseModel):
+    """Measured branch coverage from executing differential test cases."""
+
+    total_branches: int = 0
+    executed_branches: int = 0
+    uncovered_branches: int = 0
+    coverage_percent: float = 0.0
+    branches: list[BranchInfo] = Field(default_factory=list)
+    executed_branch_ids: list[str] = Field(default_factory=list)
+    uncovered_details: list[str] = Field(default_factory=list)
+
+
 class TestSuiteResult(BaseModel):
     """Aggregated differential testing results."""
 
@@ -58,5 +80,7 @@ class TestSuiteResult(BaseModel):
     passed_tests: int = 0
     failed_tests: int = 0
     nondeterministic_detected: bool = False
+    categories_covered: list[str] = Field(default_factory=list)
+    branch_coverage: Optional[BranchCoverageReport] = None
     testing_limitations: list[str] = Field(default_factory=list)
     results: list[TestCaseResult] = Field(default_factory=list)

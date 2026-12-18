@@ -1,0 +1,808 @@
+{
+  "original_c_file": "array_operations.c",
+  "generated_rust_file": "array_operations.rs",
+  "migration_timestamp": "2026-12-18T07:03:36.543126+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "array_operations.c",
+    "file_path": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\examples\\intermediate\\array_operations.c",
+    "functions": [
+      "sum_array",
+      "max_array",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "sum_array",
+        "return_type": "int",
+        "parameters": [
+          "const int[] arr",
+          "int n"
+        ],
+        "calls": [],
+        "line_start": 3,
+        "line_end": 9
+      },
+      {
+        "name": "max_array",
+        "return_type": "int",
+        "parameters": [
+          "const int[] arr",
+          "int n"
+        ],
+        "calls": [],
+        "line_start": 11,
+        "line_end": 19
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf",
+          "scanf",
+          "sum_array",
+          "max_array"
+        ],
+        "line_start": 21,
+        "line_end": 37
+      }
+    ],
+    "variables": [
+      "total",
+      "i",
+      "max_val",
+      "n",
+      "arr"
+    ],
+    "variable_details": [
+      {
+        "name": "total",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "max_val",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "n",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "arr",
+        "data_type": "int[100]",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": true
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "const int[]",
+      "int",
+      "int[100]"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "arrays",
+      "conditionals",
+      "functions",
+      "io",
+      "loops"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [
+      "Checks the return value of scanf to ensure successful input reading",
+      "Validates that the input size n falls within the expected range of 1 to 100",
+      "Returns an exit code of 1 upon encountering invalid input"
+    ],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "intermediate",
+    "migration_risks": [
+      "Integer overflow during array element summation if cumulative values exceed the capacity of a 32-bit signed integer",
+      "Unchecked return value of the second scanf loop inside main, which could leave array elements uninitialized or retain indeterminate values if input fails mid-stream",
+      "Potential mismatch if size parameters passed to functions do not strictly match the actual number of initialized elements"
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [
+      {
+        "severity": "fatal",
+        "message": "'stdio.h' file not found",
+        "line": 1,
+        "column": 10
+      }
+    ],
+    "parse_success": true,
+    "program_summary": "The program prompts the user for the number of elements (between 1 and 100), reads those elements into a fixed-size local array, and then computes and prints both the sum and the maximum value of the array using separate functions.",
+    "memory_profile": {
+      "pointer_usage": false,
+      "pointer_declarations": [],
+      "pointer_dereference_count": 0,
+      "address_of_count": 2,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "low",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "low",
+      "memory_safety_risks": [
+        "Potential out-of-bounds access or undefined behavior if the user provides a negative integer or a value greater than 100, though mitigated by conditional checks in main",
+        "Uninitialized array elements from index n up to 99, although safely ignored due to passing the dynamic size n to functions"
+      ]
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [
+        {
+          "name": "arr",
+          "element_type": "const int",
+          "dimensions": [
+            null
+          ],
+          "is_multidimensional": false
+        },
+        {
+          "name": "arr",
+          "element_type": "const int",
+          "dimensions": [
+            null
+          ],
+          "is_multidimensional": false
+        },
+        {
+          "name": "arr",
+          "element_type": "int",
+          "dimensions": [
+            100
+          ],
+          "is_multidimensional": false
+        }
+      ],
+      "function_pointers": [],
+      "const_qualifiers": [
+        "const int[] arr"
+      ],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [],
+      "categories_flagged": [],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "const int[]": "&[i32]"
+    },
+    "function_mappings": {
+      "sum_array": "sum_array",
+      "max_array": "max_array",
+      "main": "main"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int (primitive type)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Maps directly to Rust 32-bit signed integer matching C platform semantics."
+      },
+      {
+        "c_construct": "int n (local variable)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Stores parsed input size and is initialized via user input."
+      },
+      {
+        "c_construct": "int arr[100] (fixed array)",
+        "planned_rust_representation": "Vec<i32> or dynamic slice based on n",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Using a Vec<i32> allocated with capacity or resized dynamically avoids raw array uninitialized element risks."
+      },
+      {
+        "c_construct": "const int arr[] (function parameter)",
+        "planned_rust_representation": "&[i32]",
+        "ownership_mode": "borrowed",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Slices provide safe, bounds-checked views over arrays without needing explicit length parameters in the signature if using iterators, or preserving slice semantics."
+      },
+      {
+        "c_construct": "int total (local variable)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Accumulates the sum of array elements using wrapping or checked addition."
+      },
+      {
+        "c_construct": "int max_val (local variable)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Keeps track of the maximum value found in the array during iteration."
+      },
+      {
+        "c_construct": "int i (loop counter)",
+        "planned_rust_representation": "usize",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Idiomatic Rust loop indices use usize for indexing slices and vectors safely."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Manual array summation loop with index variable i",
+        "rust_simplification": "arr.iter().sum() or fold",
+        "reason": "Standard library iterators are more idiomatic, concise, and eliminate manual index tracking and off-by-one errors.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      },
+      {
+        "c_construct": "Manual maximum finding loop starting from index 0",
+        "rust_simplification": "arr.iter().copied().max()",
+        "reason": "Standard library iterator methods handle empty checks and maximum reduction safely.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      },
+      {
+        "c_construct": "Fixed size C array int arr[100] with separate n parameter",
+        "rust_simplification": "Vec<i32> initialized to size n",
+        "reason": "Vec automatically manages heap allocation and bounds while keeping track of its own length.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and redundant mutable bindings.",
+      "Use standard-library iterators (.iter().sum(), .iter().max()) instead of manual loops where applicable.",
+      "Ensure stdout is explicitly flushed before reading from stdin to preserve exact prompt-output ordering.",
+      "Do not use generic input frameworks; use std::io standard reading primitives."
+    ],
+    "compatibility_constraints": [
+      "Preserve exact stdout prompt strings: 'Enter number of elements (1-100): '",
+      "Preserve error message string: 'Invalid size\\n'",
+      "Preserve output format strings: 'Sum = %d\\n' and 'Max = %d\\n'",
+      "Preserve exit code 1 on invalid input size."
+    ],
+    "stdin_strategy": "streaming_tokens",
+    "ub_risk_level": "low",
+    "ub_safety_plan": [],
+    "ownership_patterns": [
+      "Borrow array data using &[i32] slices for helper functions.",
+      "Own the collection using Vec<i32> in main."
+    ],
+    "pointer_conversions": [],
+    "memory_strategy": "Vec",
+    "rust_imports": [
+      "std::io",
+      "std::io::Write"
+    ],
+    "stdlib_alternatives": {
+      "printf": "println! / print!",
+      "scanf": "io::stdin() reading tokens"
+    },
+    "semantic_differences": [
+      "Rust signed integer overflow panics in debug builds instead of exhibiting C undefined behavior.",
+      "Stdin token parsing handles arbitrary whitespace robustly compared to raw C scanf."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "repair_history": [
+    {
+      "stage": "validation",
+      "attempt": 1,
+      "outcome": "FAILED",
+      "summary": "Migration plan specifies Vec memory strategy, but generated Rust does not use Vec.; Expected owned `Vec<i32> or dynamic slice based on n` for `int arr[100] (fixed array)`."
+    },
+    {
+      "stage": "validation",
+      "attempt": 2,
+      "outcome": "SUCCESS",
+      "summary": "Plan validation passed after repair"
+    },
+    {
+      "stage": "compilation",
+      "attempt": 1,
+      "outcome": "SUCCESS",
+      "summary": "Compilation Successful"
+    },
+    {
+      "stage": "behaviour",
+      "attempt": 1,
+      "outcome": "SUCCESS",
+      "summary": "All 10/10 tests passed"
+    }
+  ],
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 10,
+    "passed_tests": 10,
+    "failed_tests": 0,
+    "categories_covered": [
+      "arithmetic",
+      "arrays",
+      "boundary_testing",
+      "control_flow",
+      "functions",
+      "invalid_inputs",
+      "normal_execution"
+    ],
+    "branch_coverage": {
+      "total_branches": 7,
+      "executed_branches": 7,
+      "uncovered_branches": 0,
+      "coverage_percent": 100.0,
+      "branches": [
+        {
+          "branch_id": "array_operations.c:5#b1",
+          "file": "array_operations.c",
+          "line": 5,
+          "kind": "loop_entry",
+          "description": "loop body entry"
+        },
+        {
+          "branch_id": "array_operations.c:13#b2",
+          "file": "array_operations.c",
+          "line": 13,
+          "kind": "loop_entry",
+          "description": "loop body entry"
+        },
+        {
+          "branch_id": "array_operations.c:14#b3",
+          "file": "array_operations.c",
+          "line": 14,
+          "kind": "if",
+          "description": "if (arr [ i ] > max_val) branch"
+        },
+        {
+          "branch_id": "array_operations.c:14#b4",
+          "file": "array_operations.c",
+          "line": 14,
+          "kind": "if_false",
+          "description": "false path of if (arr [ i ] > max_val)"
+        },
+        {
+          "branch_id": "array_operations.c:24#b5",
+          "file": "array_operations.c",
+          "line": 24,
+          "kind": "if",
+          "description": "if (scanf ( \"%d\" , & n ) != 1 || n <= 0 || n) branch"
+        },
+        {
+          "branch_id": "array_operations.c:24#b6",
+          "file": "array_operations.c",
+          "line": 24,
+          "kind": "if_false",
+          "description": "false path of if (scanf ( \"%d\" , & n ) != 1 || n <= 0 || n)"
+        },
+        {
+          "branch_id": "array_operations.c:30#b7",
+          "file": "array_operations.c",
+          "line": 30,
+          "kind": "loop_entry",
+          "description": "loop body entry"
+        }
+      ],
+      "executed_branch_ids": [
+        "array_operations.c:13#b2",
+        "array_operations.c:14#b3",
+        "array_operations.c:14#b4",
+        "array_operations.c:24#b5",
+        "array_operations.c:24#b6",
+        "array_operations.c:30#b7",
+        "array_operations.c:5#b1"
+      ],
+      "uncovered_details": []
+    },
+    "results": [
+      {
+        "test_case": {
+          "name": "normal_execution_positive_numbers",
+          "category": "normal_execution",
+          "stdin_data": "3\n10 20 30\n",
+          "args": [],
+          "description": "Tests normal execution with a small array of positive integers, exercising loops, sum, and max functions."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 60\nMax = 30\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 60\nMax = 30\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_testing_min_size",
+          "category": "boundary_testing",
+          "stdin_data": "1\n42\n",
+          "args": [],
+          "description": "Tests the lower boundary size of n = 1, exercising loop entry and minimal array size."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 42\nMax = 42\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 42\nMax = 42\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_testing_max_size",
+          "category": "boundary_testing",
+          "stdin_data": "100\n1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100\n",
+          "args": [],
+          "description": "Tests mixed positive and negative values for boundary conditions in max and sum functions."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 5050\nMax = 100\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 5050\nMax = 100\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "arithmetic_negative_values",
+          "category": "arithmetic",
+          "stdin_data": "4\n-5 -2 -10 -1\n",
+          "args": [],
+          "description": "Tests arithmetic operations and max value tracking with strictly negative numbers, exercising the false path of arr[i] > max_val when elements are smaller."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = -18\nMax = -1\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = -18\nMax = -1\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "control_flow_mixed_max_branch",
+          "category": "control_flow",
+          "stdin_data": "3\n5 12 8\n",
+          "args": [],
+          "description": "Exercises both true and false paths of the conditional inside max_array where an element is greater than max_val and then smaller."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 25\nMax = 12\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 25\nMax = 12\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "arrays_single_element",
+          "category": "arrays",
+          "stdin_data": "1\n7\n",
+          "args": [],
+          "description": "Tests array operations with exactly one element, bypassing the max_array loop entirely."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 7\nMax = 7\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 7\nMax = 7\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "functions_sum_and_max",
+          "category": "functions",
+          "stdin_data": "5\n1 2 3 4 5\n",
+          "args": [],
+          "description": "Validates function integration for sum_array and max_array with an arithmetic sequence of 5 elements."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 15\nMax = 5\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Sum = 15\nMax = 5\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_inputs_zero_size",
+          "category": "invalid_inputs",
+          "stdin_data": "0\n",
+          "args": [],
+          "description": "Tests the input validation check where n <= 0, exercising the error path and exit."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Invalid size\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Invalid size\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_inputs_exceed_max",
+          "category": "invalid_inputs",
+          "stdin_data": "101\n",
+          "args": [],
+          "description": "Tests the input validation check where n > 100, exercising the upper boundary error path."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Invalid size\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Invalid size\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_inputs_non_integer",
+          "category": "invalid_inputs",
+          "stdin_data": "abc\n",
+          "args": [],
+          "description": "Tests the input validation check for non-integer scanf failure."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Invalid size\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Enter number of elements (1-100): Invalid size\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "verification_level": "FULLY_VERIFIED",
+    "checklist": {
+      "compilation": "PASS",
+      "differential_testing": "PASS",
+      "memory_safety_analysis": "PASS",
+      "unsafe_code_review": "PASS",
+      "edge_case_testing": "PASS"
+    },
+    "summary": "Rust compiled cleanly and passed 10/10 differential tests against the original C binary (level: FULLY_VERIFIED). Empirical differential verification; not a formal mathematical proof.",
+    "unresolved_differences": [],
+    "memory_safety_notes": [
+      "Zero `unsafe` blocks observed (note: absence of `unsafe` alone does not prove absence of integer overflow, logic errors, or bounds panics)."
+    ],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "resolved_ub_findings": [],
+    "unresolved_ub_findings": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [],
+  "manual_review_requirements": [],
+  "error_message": null
+}

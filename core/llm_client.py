@@ -14,7 +14,6 @@ from core.providers.base_provider import (
     LLMResponse,
     TokenUsage,
 )
-from core.providers.gemini_provider import GeminiProvider
 
 T = TypeVar("T", bound=BaseModel)
 logger = logging.getLogger(__name__)
@@ -32,6 +31,7 @@ class LLMClient:
         """Instantiate an LLMClient based on application settings."""
         provider_name = settings.llm_provider.strip().lower()
         if provider_name == "gemini":
+            from core.providers.gemini_provider import GeminiProvider
             provider: LLMProvider = GeminiProvider(
                 api_key=settings.gemini_api_key,
                 model=settings.gemini_model,

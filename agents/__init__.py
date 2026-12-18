@@ -1,20 +1,23 @@
-"""Specialized migration agents."""
+"""Specialized migration agents, loaded lazily to keep experimental modes isolated."""
+from importlib import import_module
 
-from agents.analyzer import AnalyzerAgent
-from agents.compiler import CompilerAgent
-from agents.migration import MigrationAgent
-from agents.orchestrator import MigrationSummary, OrchestratorAgent
-from agents.planner import PlannerAgent
-from agents.tester import TesterAgent
-from agents.verifier import VerifierAgent
+_EXPORTS = {
+    "AnalyzerAgent": ("agents.analyzer", "AnalyzerAgent"),
+    "CompilerAgent": ("agents.compiler", "CompilerAgent"),
+    "MigrationAgent": ("agents.migration", "MigrationAgent"),
+    "MigrationSummary": ("agents.orchestrator", "MigrationSummary"),
+    "OrchestratorAgent": ("agents.orchestrator", "OrchestratorAgent"),
+    "PlannerAgent": ("agents.planner", "PlannerAgent"),
+    "TesterAgent": ("agents.tester", "TesterAgent"),
+    "VerifierAgent": ("agents.verifier", "VerifierAgent"),
+}
+__all__ = list(_EXPORTS)
 
-__all__ = [
-    "AnalyzerAgent",
-    "CompilerAgent",
-    "MigrationAgent",
-    "MigrationSummary",
-    "OrchestratorAgent",
-    "PlannerAgent",
-    "TesterAgent",
-    "VerifierAgent",
-]
+
+def __getattr__(name: str):
+    if name not in _EXPORTS:
+        raise AttributeError(name)
+    module_name, attribute = _EXPORTS[name]
+    value = getattr(import_module(module_name), attribute)
+    globals()[name] = value
+    return value

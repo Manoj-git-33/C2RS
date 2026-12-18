@@ -1,0 +1,168 @@
+{
+  "original_c_file": "while_loop.c",
+  "generated_rust_file": "while_loop.rs",
+  "migration_timestamp": "2026-12-13T12:40:19.994074+00:00",
+  "final_state": "COMPLETED",
+  "analyzer_results": {
+    "file": "while_loop.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\control_flow_tests\\while_loop.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 3,
+        "line_end": 15
+      }
+    ],
+    "variables": [
+      "i",
+      "sum"
+    ],
+    "variable_details": [
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "sum",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "functions",
+      "io",
+      "loops"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Potential integer overflow if loop bounds or variable types are scaled up in future modifications.",
+      "Implicit type assumptions during conversion to Rust idioms like Iterator::sum."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "The program calculates the sum of integers from 1 to 5 using a while loop and prints the resulting sum to standard output."
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32"
+    },
+    "function_mappings": {
+      "printf": "println!"
+    },
+    "struct_mappings": {},
+    "ownership_patterns": [
+      "Local primitive variables (i, sum) reside entirely on the stack with standard mutable ownership bindings."
+    ],
+    "pointer_conversions": [],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [],
+    "stdlib_alternatives": {
+      "printf(\"Sum = %d\\n\", sum)": "println!(\"Sum = {}\", sum)"
+    },
+    "semantic_differences": [
+      "C integer arithmetic does not check for overflow by default, whereas Rust debug builds panic on overflow (though release mode wraps). Using explicit wrapping methods or standard operators is acceptable for small bounds."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "Ensure standard Rust idioms like ranges (1..=5) and Iterator::sum() are considered as a more idiomatic alternative to a manual while loop."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 1,
+    "passed_tests": 1,
+    "failed_tests": 0,
+    "results": [
+      {
+        "test_case": {
+          "name": "test_while_loop_normal",
+          "category": "normal_input",
+          "stdin_data": "",
+          "args": [],
+          "description": "Tests the default while loop execution calculating sum from 1 to 5."
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 15\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 15\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "summary": "Rust compiled cleanly and passed 1/1 differential tests against the original C binary. (Empirical differential verification; not a formal mathematical proof.)",
+    "unresolved_differences": [],
+    "memory_safety_notes": [],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "Ensure standard Rust idioms like ranges (1..=5) and Iterator::sum() are considered as a more idiomatic alternative to a manual while loop."
+  ],
+  "manual_review_requirements": [],
+  "error_message": null
+}

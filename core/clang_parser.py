@@ -9,10 +9,19 @@ from typing import Optional
 
 from clang import cindex
 
+from core.ub_analyzer import UBAnalyzer
 from models.analysis_models import (
+    ArrayTypeInfo,
     CAnalysisReport,
     DiagnosticInfo,
+    EnumDetailInfo,
     FunctionInfo,
+    IntegerTypeInfo,
+    MemorySafetyProfile,
+    StructFieldInfo,
+    StructLayoutInfo,
+    TypeAnalysisProfile,
+    TypedefInfo,
     VariableInfo,
 )
 
@@ -105,6 +114,24 @@ class ClangParser:
         has_dynamic_memory = False
         has_nondeterminism = False
 
+        pointer_decls: list[str] = []
+        pointer_deref_count = 0
+        address_of_count = 0
+        alloc_funcs: set[str] = set()
+        alloc_count = 0
+        dealloc_count = 0
+        pointer_arithmetic = False
+
+        struct_layouts: list[StructLayoutInfo] = []
+        union_layouts: list[StructLayoutInfo] = []
+        enum_details: list[EnumDetailInfo] = []
+        typedef_details: list[TypedefInfo] = []
+        array_details: list[ArrayTypeInfo] = []
+        fn_pointers: list[str] = []
+        const_quals: list[str] = []
+        volatile_quals: list[str] = []
+        int_types_seen: dict[str, IntegerTypeInfo] = {}
+
         # Extract #include and #define from source text reliably even if system headers are absent
         for match in re.finditer(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', source_text, re.MULTILINE):
             header = match.group(1)
@@ -129,6 +156,7 @@ class ClangParser:
 
         def visit(node: cindex.Cursor, current_fn: Optional[FunctionInfo] = None) -> None:
             nonlocal has_pointers, has_dynamic_memory, has_nondeterminism
+            nonlocal pointer_deref_count, address_of_count, alloc_count, dealloc_count, pointer_arithmetic
 
             # Only inspect nodes from the target file
             if node.location.file and Path(node.location.file.name).resolve() != resolved:
@@ -166,8 +194,13 @@ class ClangParser:
                 if is_ptr:
                     has_pointers = True
                     constructs.add("pointers")
+                    pointer_decls.append(f"{type_spelling} {node.spelling}".strip())
                 if is_arr:
                     constructs.add("arrays")
+                    array_details.append(self._extract_array_info(node.spelling, node.type))
+                self._record_qualifiers_and_ints(
+                    node.spelling, node.type, const_quals, volatile_quals, fn_pointers, int_types_seen
+                )
                 data_types.add(type_spelling.replace("*", "").strip())
                 scope = "local" if current_fn else "global"
                 variables.append(
@@ -187,17 +220,33 @@ class ClangParser:
                 if is_ptr:
                     has_pointers = True
                     constructs.add("pointers")
+                    pointer_decls.append(f"{type_spelling} {node.spelling}".strip())
                 if is_arr:
                     constructs.add("arrays")
+                    array_details.append(self._extract_array_info(node.spelling, node.type))
+                self._record_qualifiers_and_ints(
+                    node.spelling, node.type, const_quals, volatile_quals, fn_pointers, int_types_seen
+                )
                 data_types.add(type_spelling.replace("*", "").strip())
 
-            elif kind == cindex.CursorKind.STRUCT_DECL and node.spelling:
-                structs.add(node.spelling)
+            elif kind == cindex.CursorKind.STRUCT_DECL and node.is_definition():
+                sname = node.spelling or "<anonymous_struct>"
+                if node.spelling:
+                    structs.add(node.spelling)
                 constructs.add("structs")
+                struct_layouts.append(self._extract_struct_layout(sname, node, is_union=False))
 
-            elif kind == cindex.CursorKind.ENUM_DECL and node.spelling:
-                enums.add(node.spelling)
+            elif kind == cindex.CursorKind.ENUM_DECL and node.is_definition():
+                ename = node.spelling or "<anonymous_enum>"
+                if node.spelling:
+                    enums.add(node.spelling)
                 constructs.add("enums")
+                enum_details.append(self._extract_enum_detail(ename, node))
+
+            elif kind == cindex.CursorKind.TYPEDEF_DECL and node.spelling:
+                underlying = node.underlying_typedef_type.get_canonical().spelling
+                typedef_details.append(TypedefInfo(alias=node.spelling, underlying_type=underlying))
+                constructs.add("typedefs")
 
             elif kind in (
                 cindex.CursorKind.FOR_STMT,
@@ -208,6 +257,32 @@ class ClangParser:
 
             elif kind in (cindex.CursorKind.IF_STMT, cindex.CursorKind.SWITCH_STMT):
                 constructs.add("conditionals")
+
+            elif kind == cindex.CursorKind.UNARY_OPERATOR:
+                toks = [t.spelling for t in node.get_tokens()]
+                if toks:
+                    if toks[0] == "*":
+                        pointer_deref_count += 1
+                    elif toks[0] == "&":
+                        address_of_count += 1
+                    elif toks[0] in ("++", "--") or (len(toks) > 1 and toks[-1] in ("++", "--")):
+                        if node.type.kind == cindex.TypeKind.POINTER:
+                            pointer_arithmetic = True
+
+            elif kind == cindex.CursorKind.BINARY_OPERATOR:
+                if node.type.kind == cindex.TypeKind.POINTER:
+                    b_kids = list(node.get_children())
+                    b_toks = [t.spelling for t in node.get_tokens()]
+                    if len(b_kids) == 2:
+                        lhs_len = len(list(b_kids[0].get_tokens()))
+                        op = b_toks[lhs_len] if 0 <= lhs_len < len(b_toks) else ""
+                        if op in ("+", "-", "+=", "-="):
+                            pointer_arithmetic = True
+
+            elif kind == cindex.CursorKind.MEMBER_REF_EXPR:
+                toks = [t.spelling for t in node.get_tokens()]
+                if "->" in toks:
+                    pointer_deref_count += 1
 
             elif kind == cindex.CursorKind.CALL_EXPR:
                 callee = node.spelling
@@ -220,6 +295,11 @@ class ClangParser:
                     if callee in MEMORY_FUNCTIONS:
                         has_dynamic_memory = True
                         constructs.add("dynamic_memory")
+                        if callee in {"malloc", "calloc", "realloc"}:
+                            alloc_funcs.add(callee)
+                            alloc_count += 1
+                        elif callee == "free":
+                            dealloc_count += 1
                     if callee in NONDETERMINISTIC_FUNCTIONS:
                         has_nondeterminism = True
                     if callee in {"exit", "abort", "perror", "strerror"}:
@@ -234,6 +314,9 @@ class ClangParser:
             elif kind == cindex.CursorKind.UNION_DECL:
                 unsupported.add("union")
                 migration_risks.add("C unions require unsafe or enum refactoring in Rust")
+                if node.is_definition():
+                    uname = node.spelling or "<anonymous_union>"
+                    union_layouts.append(self._extract_struct_layout(uname, node, is_union=True))
 
             for child in node.get_children():
                 visit(child, current_fn)
@@ -246,9 +329,16 @@ class ClangParser:
                 io_ops.add(fn_name)
                 constructs.add("io")
         for fn_name in MEMORY_FUNCTIONS:
-            if re.search(rf"\b{fn_name}\s*\(", source_text):
+            matches = re.findall(rf"\b{fn_name}\s*\(", source_text)
+            if matches:
                 has_dynamic_memory = True
                 constructs.add("dynamic_memory")
+                if fn_name in {"malloc", "calloc", "realloc"}:
+                    alloc_funcs.add(fn_name)
+                    if alloc_count == 0:
+                        alloc_count += len(matches)
+                elif fn_name == "free" and dealloc_count == 0:
+                    dealloc_count += len(matches)
         for fn_name in NONDETERMINISTIC_FUNCTIONS:
             if re.search(rf"\b{fn_name}\s*\(", source_text):
                 has_nondeterminism = True
@@ -260,6 +350,50 @@ class ClangParser:
         if has_nondeterminism:
             migration_risks.add("Program uses nondeterministic functions; exact output matching may vary")
 
+        mem_risks: list[str] = []
+        if alloc_count > dealloc_count:
+            mem_risks.append(
+                f"Potential memory leak: {alloc_count} allocation(s) vs {dealloc_count} free() call(s)."
+            )
+        if alloc_count > 0 and not re.search(r"(?:==\s*NULL|!=\s*NULL|!\s*[A-Za-z_])", source_text):
+            mem_risks.append("Unchecked dynamic allocation: malloc/calloc/realloc may return NULL.")
+        if dealloc_count > 0 and not re.search(r"free\s*\([^)]+\)\s*;[^;]*=\s*NULL", source_text):
+            mem_risks.append("Potential dangling pointer: freed pointer is not reset to NULL.")
+        if pointer_arithmetic:
+            mem_risks.append("Pointer arithmetic detected; verify bounds and migrate to safe Rust slices.")
+
+        if has_dynamic_memory or pointer_arithmetic or len(pointer_decls) >= 3:
+            ownership_complexity = "high"
+        elif has_pointers:
+            ownership_complexity = "medium"
+        else:
+            ownership_complexity = "low"
+
+        unsafe_potentially_req = bool(has_dynamic_memory or pointer_arithmetic)
+        if has_dynamic_memory or pointer_arithmetic or unsupported:
+            risk_level = "high"
+        elif has_pointers:
+            risk_level = "medium"
+        else:
+            risk_level = "low"
+
+        memory_profile = MemorySafetyProfile(
+            pointer_usage=has_pointers,
+            pointer_declarations=list(dict.fromkeys(pointer_decls)),
+            pointer_dereference_count=pointer_deref_count,
+            address_of_count=address_of_count,
+            dynamic_allocation=alloc_count > 0 or has_dynamic_memory,
+            allocation_functions=sorted(alloc_funcs),
+            allocation_count=alloc_count,
+            memory_deallocation=dealloc_count > 0,
+            deallocation_count=dealloc_count,
+            pointer_arithmetic_detected=pointer_arithmetic,
+            ownership_complexity=ownership_complexity,  # type: ignore[arg-type]
+            unsafe_rust_potentially_required=unsafe_potentially_req,
+            migration_risk_level=risk_level,  # type: ignore[arg-type]
+            memory_safety_risks=mem_risks,
+        )
+
         complexity = "basic"
         if has_dynamic_memory or unsupported or len(structs) > 0:
             complexity = "advanced"
@@ -268,6 +402,20 @@ class ClangParser:
 
         fn_names = [f.name for f in functions]
         var_names = list(dict.fromkeys(v.name for v in variables if v.name))
+
+        type_profile = TypeAnalysisProfile(
+            structs=struct_layouts,
+            unions=union_layouts,
+            enums=enum_details,
+            typedefs=typedef_details,
+            arrays=array_details,
+            function_pointers=list(dict.fromkeys(fn_pointers)),
+            const_qualifiers=list(dict.fromkeys(const_quals)),
+            volatile_qualifiers=list(dict.fromkeys(volatile_quals)),
+            integer_types=list(int_types_seen.values()),
+        )
+
+        ub_report = UBAnalyzer().analyze_tu(resolved, tu)
 
         return CAnalysisReport(
             file=resolved.name,
@@ -293,4 +441,93 @@ class ClangParser:
             unsupported_constructs=sorted(unsupported),
             parse_diagnostics=diagnostics,
             parse_success=not has_fatal_or_error,
+            memory_profile=memory_profile,
+            type_profile=type_profile,
+            ub_report=ub_report,
         )
+
+    @staticmethod
+    def _extract_struct_layout(
+        name: str, node: cindex.Cursor, is_union: bool
+    ) -> StructLayoutInfo:
+        fields: list[StructFieldInfo] = []
+        for child in node.get_children():
+            if child.kind == cindex.CursorKind.FIELD_DECL:
+                fields.append(
+                    StructFieldInfo(
+                        name=child.spelling,
+                        c_type=child.type.spelling,
+                        is_const=child.type.is_const_qualified(),
+                        is_volatile=child.type.is_volatile_qualified(),
+                        is_bitfield=child.is_bitfield(),
+                    )
+                )
+        return StructLayoutInfo(name=name, is_union=is_union, fields=fields)
+
+    @staticmethod
+    def _extract_enum_detail(name: str, node: cindex.Cursor) -> EnumDetailInfo:
+        constants: dict[str, int] = {}
+        for child in node.get_children():
+            if child.kind == cindex.CursorKind.ENUM_CONSTANT_DECL:
+                constants[child.spelling] = child.enum_value
+        return EnumDetailInfo(name=name, constants=constants)
+
+    @staticmethod
+    def _extract_array_info(name: str, c_type: cindex.Type) -> ArrayTypeInfo:
+        dims: list[Optional[int]] = []
+        cur = c_type
+        while cur.kind in (
+            cindex.TypeKind.CONSTANTARRAY,
+            cindex.TypeKind.INCOMPLETEARRAY,
+            cindex.TypeKind.VARIABLEARRAY,
+        ):
+            dims.append(cur.element_count if cur.kind == cindex.TypeKind.CONSTANTARRAY else None)
+            cur = cur.element_type
+        return ArrayTypeInfo(
+            name=name,
+            element_type=cur.spelling,
+            dimensions=dims,
+            is_multidimensional=len(dims) > 1,
+        )
+
+    @staticmethod
+    def _record_qualifiers_and_ints(
+        name: str,
+        c_type: cindex.Type,
+        const_quals: list[str],
+        volatile_quals: list[str],
+        fn_pointers: list[str],
+        int_types_seen: dict[str, IntegerTypeInfo],
+    ) -> None:
+        spelling = c_type.spelling
+        if c_type.is_const_qualified() or "const " in spelling:
+            const_quals.append(f"{spelling} {name}".strip())
+        if c_type.is_volatile_qualified() or "volatile " in spelling:
+            volatile_quals.append(f"{spelling} {name}".strip())
+
+        if c_type.kind == cindex.TypeKind.POINTER and c_type.get_pointee().kind == cindex.TypeKind.FUNCTIONPROTO:
+            fn_pointers.append(f"{spelling} {name}".strip())
+
+        canon = c_type.get_canonical()
+        int_map: dict[cindex.TypeKind, tuple[int, bool, str]] = {
+            cindex.TypeKind.CHAR_S: (8, True, "i8"),
+            cindex.TypeKind.SCHAR: (8, True, "i8"),
+            cindex.TypeKind.CHAR_U: (8, False, "u8"),
+            cindex.TypeKind.UCHAR: (8, False, "u8"),
+            cindex.TypeKind.SHORT: (16, True, "i16"),
+            cindex.TypeKind.USHORT: (16, False, "u16"),
+            cindex.TypeKind.INT: (32, True, "i32"),
+            cindex.TypeKind.UINT: (32, False, "u32"),
+            cindex.TypeKind.LONG: (64, True, "i64"),
+            cindex.TypeKind.ULONG: (64, False, "u64"),
+            cindex.TypeKind.LONGLONG: (64, True, "i64"),
+            cindex.TypeKind.ULONGLONG: (64, False, "u64"),
+        }
+        if canon.kind in int_map and spelling not in int_types_seen:
+            bits, signed, rust_t = int_map[canon.kind]
+            int_types_seen[spelling] = IntegerTypeInfo(
+                c_type=spelling,
+                bit_width=bits,
+                signed=signed,
+                suggested_rust_type=rust_t,
+            )

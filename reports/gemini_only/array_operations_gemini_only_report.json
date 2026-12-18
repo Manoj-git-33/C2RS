@@ -1,0 +1,376 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T06:39:00.625690+00:00",
+  "source_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\examples\\intermediate\\array_operations.c",
+  "rust_file": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\output\\gemini_only\\array_operations.rs",
+  "success": true,
+  "elapsed_seconds": 25.7749,
+  "source_lines": 37,
+  "rust_lines": 68,
+  "analysis": {
+    "file": "array_operations.c",
+    "file_path": "C:\\Users\\mnagara6\\Downloads\\C2RS-Dual-Mode-Gemini-Verified\\C2RS-feature-c2rs-integrated-copy\\examples\\intermediate\\array_operations.c",
+    "functions": [
+      "sum_array",
+      "max_array",
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "sum_array",
+        "return_type": "int",
+        "parameters": [
+          "const int arr[]",
+          "int n"
+        ],
+        "calls": [],
+        "line_start": 3,
+        "line_end": 10
+      },
+      {
+        "name": "max_array",
+        "return_type": "int",
+        "parameters": [
+          "const int arr[]",
+          "int n"
+        ],
+        "calls": [],
+        "line_start": 12,
+        "line_end": 20
+      },
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf",
+          "scanf",
+          "sum_array",
+          "max_array"
+        ],
+        "line_start": 22,
+        "line_end": 39
+      }
+    ],
+    "variables": [
+      "arr",
+      "n",
+      "total",
+      "i",
+      "max_val",
+      "i",
+      "n",
+      "arr",
+      "i"
+    ],
+    "variable_details": [
+      {
+        "name": "arr",
+        "data_type": "const int[]",
+        "scope": "parameter",
+        "is_pointer": true,
+        "is_array": true
+      },
+      {
+        "name": "n",
+        "data_type": "int",
+        "scope": "parameter",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "total",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "max_val",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "n",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "arr",
+        "data_type": "int[100]",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": true
+      },
+      {
+        "name": "i",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "for",
+      "if",
+      "return",
+      "function_definition",
+      "array_declaration"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [
+      "libc"
+    ],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [
+      "return error code on invalid input"
+    ],
+    "pointers": true,
+    "dynamic_memory": false,
+    "has_nondeterminism": true,
+    "complexity": "intermediate",
+    "migration_risks": [
+      "Unchecked array indexing if input bounds are bypassed",
+      "Use of scanf for user input which can fail or overflow if misused"
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "A C program that reads an integer array of up to 100 elements from standard input, computes its sum and maximum value using dedicated functions, and prints the results.",
+    "memory_profile": {
+      "pointer_usage": true,
+      "pointer_declarations": [
+        "const int arr[]"
+      ],
+      "pointer_dereference_count": 0,
+      "address_of_count": 1,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "low",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "low",
+      "memory_safety_risks": [
+        "Array parameters decay to pointers in C, requiring slice translation in Rust"
+      ]
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [
+        {
+          "name": "arr",
+          "element_type": "int",
+          "dimensions": [
+            100
+          ],
+          "is_multidimensional": false
+        }
+      ],
+      "function_pointers": [],
+      "const_qualifiers": [
+        "const int arr[]"
+      ],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [],
+      "categories_flagged": [],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32",
+      "const int[]": "&[i32]",
+      "int[100]": "Vec<i32> or stack array [i32; 100]"
+    },
+    "function_mappings": {
+      "sum_array": "fn sum_array(arr: &[i32]) -> i32",
+      "max_array": "fn max_array(arr: &[i32]) -> i32",
+      "main": "fn main() -> i32"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int (primitive type)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Direct mapping of 32-bit signed integer matching C platform semantics."
+      },
+      {
+        "c_construct": "const int arr[] (parameter)",
+        "planned_rust_representation": "&[i32]",
+        "ownership_mode": "borrowed",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Replaces raw pointer and explicit length with a safe Rust slice reference."
+      },
+      {
+        "c_construct": "int n (parameter / local variable)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Local integer used for loop bounds and array sizing."
+      },
+      {
+        "c_construct": "int total (local variable)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Accumulator for sum operation."
+      },
+      {
+        "c_construct": "int i (loop variable)",
+        "planned_rust_representation": "usize",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Index variables for iterators and loops map naturally to usize in Rust."
+      },
+      {
+        "c_construct": "int max_val (local variable)",
+        "planned_rust_representation": "i32",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Tracks the maximum value found in the array."
+      },
+      {
+        "c_construct": "int arr[100] (local array)",
+        "planned_rust_representation": "Vec<i32> or [i32; n]",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Dynamic vector allocated based on user input size up to 100 elements."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Explicit int n parameter in sum_array and max_array",
+        "rust_simplification": "Use Rust slices &[i32] which carry their own length",
+        "reason": "Rust slices encapsulate length, eliminating redundant length parameters and preventing out-of-bounds mismatches.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and unnecessary helper wrappers.",
+      "Use standard-library iterator methods (e.g., .iter().sum() or fold/max) where appropriate to keep code concise.",
+      "Ensure stdout is explicitly flushed before reading from stdin when using prompt strings without trailing newlines."
+    ],
+    "compatibility_constraints": [
+      "Preserve exact stdout prompts and error messages ('Enter number of elements (1-100): ', 'Invalid size\\n', 'Sum = %d\\n', 'Max = %d\\n').",
+      "Preserve exit code 1 on invalid size and exit code 0 on success."
+    ],
+    "stdin_strategy": "streaming_tokens",
+    "ub_risk_level": "low",
+    "ub_safety_plan": [],
+    "ownership_patterns": [
+      "Use immutable slice references (&[i32]) for array read-only operations.",
+      "Use owned Vec<i32> for the dynamically sized local array input buffer."
+    ],
+    "pointer_conversions": [
+      "Convert C pointer-plus-length array parameters into safe Rust slices (&[i32])."
+    ],
+    "memory_strategy": "Stack allocation and Vec allocation",
+    "rust_imports": [
+      "std::io::{self, Write}"
+    ],
+    "stdlib_alternatives": {
+      "scanf": "std::io::stdin().lock() / parsing tokens",
+      "printf": "println! / print!"
+    },
+    "semantic_differences": [
+      "Rust integer arithmetic overflows panic in debug mode and wrap in release mode unless wrapping methods are used, whereas C standard defines signed overflow as undefined behavior."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [],
+    "unsupported_features": []
+  },
+  "generation": {
+    "rust_code": "use std::io::{self, BufRead, Write};\n\nfn sum_array(arr: &[i32]) -> i32 {\n    let mut total = 0;\n    for &val in arr {\n        total += val;\n    }\n    total\n}\n\nfn max_array(arr: &[i32]) -> i32 {\n    let mut max_val = arr[0];\n    for &val in arr.iter().skip(1) {\n        if val > max_val {\n            max_val = val;\n        }\n    }\n    max_val\n}\n\nfn next_i32<R: BufRead>(reader: &mut R, pending: &mut String) -> Option<i32> {\n    loop {\n        if let Some(token) = pending.split_whitespace().next().map(str::to_owned) {\n            let start = pending.len() - pending.trim_start().len();\n            pending.drain(..start + token.len());\n            return token.parse().ok();\n        }\n        pending.clear();\n        if reader.read_line(pending).ok()? == 0 {\n            return None;\n        }\n    }\n}\n\nfn main() {\n    let stdin = io::stdin();\n    let mut stdin_lock = stdin.lock();\n    let mut pending = String::new();\n\n    print!(\"Enter number of elements (1-100): \");\n    io::stdout().flush().unwrap();\n\n    let n = match next_i32(&mut stdin_lock, &mut pending) {\n        Some(val) => val,\n        None => {\n            println!(\"Invalid size\");\n            std::process::exit(1);\n        }\n    };\n\n    if n <= 0 || n > 100 {\n        println!(\"Invalid size\");\n        std::process::exit(1);\n    }\n\n    let mut arr = Vec::with_capacity(n as usize);\n    for _ in 0..n {\n        if let Some(val) = next_i32(&mut stdin_lock, &mut pending) {\n            arr.push(val);\n        } else {\n            std::process::exit(1);\n        }\n    }\n\n    println!(\"Sum = {}\", sum_array(&arr));\n    println!(\"Max = {}\", max_array(&arr));\n    std::process::exit(0);\n}",
+    "explanation": "Removed the redundant max_val expression statement in max_array, and updated the element reading loop to exit with code 1 upon encountering invalid or missing integer tokens rather than defaulting to 0.",
+    "unsafe_used": false,
+    "notes": []
+  },
+  "gemini_review": {
+    "approved": true,
+    "confidence": 98,
+    "summary": "The generated Rust code successfully translates the original C functionality into idiomatic and safe Rust. It replaces raw pointer-plus-length parameters with safe slices, uses a buffered reader with token parsing to emulate scanf behavior robustly, and preserves exact prompt strings, error messages, and exit codes.",
+    "correctness_risks": [],
+    "missing_behaviors": [],
+    "memory_safety_concerns": [],
+    "compatibility_concerns": [],
+    "suggested_fixes": [],
+    "suggested_test_cases": [
+      "Test with valid input within the range (e.g., n = 3, elements: 10, 20, 15) to verify correct sum and max calculations.",
+      "Test with invalid array sizes (e.g., 0, -1, 101) to verify that 'Invalid size' is printed and the program exits with code 1.",
+      "Test with non-integer inputs or incomplete inputs to ensure graceful handling or proper exit code behavior."
+    ]
+  },
+  "token_usage": {
+    "prompt_tokens": 20415,
+    "completion_tokens": 4941,
+    "total_tokens": 25356
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": null
+}
