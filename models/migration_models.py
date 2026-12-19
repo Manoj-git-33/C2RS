@@ -48,7 +48,7 @@ class VerificationChecklist(BaseModel):
     """Individual pass/warn/fail/partial/not-run verification checks."""
 
     compilation: Literal["PASS", "FAIL", "NOT_RUN"] = "NOT_RUN"
-    differential_testing: Literal["PASS", "FAIL", "NOT_RUN"] = "NOT_RUN"
+    differential_testing: Literal["PASS", "FAIL", "NOT_RUN", "BLOCKED_UB"] = "NOT_RUN"
     memory_safety_analysis: Literal["PASS", "WARN", "FAIL", "NOT_RUN"] = "NOT_RUN"
     unsafe_code_review: Literal["PASS", "WARN", "FAIL", "NOT_RUN"] = "NOT_RUN"
     edge_case_testing: Literal["PASS", "PARTIAL", "FAIL", "NOT_RUN"] = "NOT_RUN"
@@ -175,6 +175,18 @@ class RepairHistoryEntry(BaseModel):
     outcome: Literal["SUCCESS", "FAILED"]
     summary: str = ""
 
+class AgentErrorDetail(BaseModel):
+    """Structured diagnostic for any error that halts or degrades an agent stage."""
+
+    error_id: str
+    stage: str
+    category: str = "agent_error"
+    file: Optional[str] = None
+    function_name: Optional[str] = None
+    line: Optional[int] = None
+    condition: str = ""
+    message: str
+    suggested_action: str = ""
 
 class MigrationRecord(BaseModel):
     """Persistent state record for a single file migration."""
@@ -188,5 +200,6 @@ class MigrationRecord(BaseModel):
     completed_at: Optional[datetime] = None
     compile_attempts: int = 0
     repair_history: list[RepairHistoryEntry] = Field(default_factory=list)
+    structured_errors: list[AgentErrorDetail] = Field(default_factory=list)
     error_message: Optional[str] = None
     verification_status: Optional[VerificationStatus] = None

@@ -1,0 +1,351 @@
+{
+  "original_c_file": "triple_pointer.c",
+  "generated_rust_file": "triple_pointer.rs",
+  "migration_timestamp": "2026-12-18T16:40:42.898486+00:00",
+  "final_state": "NEEDS_MANUAL_REVIEW",
+  "analyzer_results": {
+    "file": "triple_pointer.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\advanced\\triple_pointer.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 3,
+        "line_end": 23
+      }
+    ],
+    "variables": [
+      "value",
+      "ptr1",
+      "ptr2",
+      "ptr3"
+    ],
+    "variable_details": [
+      {
+        "name": "value",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "ptr1",
+        "data_type": "int *",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "ptr2",
+        "data_type": "int **",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      },
+      {
+        "name": "ptr3",
+        "data_type": "int ***",
+        "scope": "local",
+        "is_pointer": true,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "functions",
+      "io",
+      "pointers"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": true,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "intermediate",
+    "migration_risks": [
+      "Pointer semantics require safe Rust references/slices or raw pointers",
+      "Translating multi-level mutable pointers into safe Rust can violate aliasing rules unless handled via raw pointers or interior mutability."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "The program demonstrates the use of multiple levels of indirection in C, specifically utilizing a triple pointer (int ***) to access and modify an integer variable through three layers of pointers.",
+    "memory_profile": {
+      "pointer_usage": true,
+      "pointer_declarations": [
+        "int * ptr1",
+        "int ** ptr2",
+        "int *** ptr3"
+      ],
+      "pointer_dereference_count": 12,
+      "address_of_count": 3,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "high",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "medium",
+      "memory_safety_risks": []
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [],
+      "categories_flagged": [],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust with raw pointers to preserve triple-pointer aliasing semantics",
+    "type_mappings": {
+      "int": "i32",
+      "int *": "*mut i32",
+      "int **": "*mut *mut i32",
+      "int ***": "*mut *mut *mut i32"
+    },
+    "function_mappings": {
+      "printf": "println!"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int value = 100;",
+        "planned_rust_representation": "let mut value: i32 = 100;",
+        "ownership_mode": "owned",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Local variable initialized on the stack, modified later via pointers."
+      },
+      {
+        "c_construct": "int *ptr1 = &value;",
+        "planned_rust_representation": "let mut ptr1: *mut i32 = &mut value as *mut i32;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Single indirection pointer pointing to value; represented as a raw pointer to mirror C pointer behavior and avoid strict borrow-checker aliasing violations with multi-level pointers."
+      },
+      {
+        "c_construct": "int **ptr2 = &ptr1;",
+        "planned_rust_representation": "let mut ptr2: *mut *mut i32 = &mut ptr1 as *mut *mut i32;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Double indirection pointer pointing to ptr1; represented via raw pointers."
+      },
+      {
+        "c_construct": "int ***ptr3 = &ptr2;",
+        "planned_rust_representation": "let mut ptr3: *mut *mut *mut i32 = &mut ptr2 as *mut *mut *mut i32;",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Triple indirection pointer pointing to ptr2; represented via raw pointers to precisely mirror C pointer-to-pointer-to-pointer structure."
+      },
+      {
+        "c_construct": "***ptr3 = 500;",
+        "planned_rust_representation": "unsafe { **ptr3 = 500; }",
+        "ownership_mode": "raw_pointer",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Dereferencing a raw triple pointer requires an unsafe block to assign a new value to the underlying target."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Multi-level pointer indirection demostration",
+        "rust_simplification": "Preserve explicit raw pointer representation to mirror the exact educational structure of C multi-level pointers",
+        "reason": "Changing this to safe references would completely change the semantics and structure of the test program.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and redundant helper wrappers.",
+      "Use unsafe blocks strictly around raw pointer dereferences.",
+      "Keep standard formatting consistent with cargo fmt."
+    ],
+    "compatibility_constraints": [
+      "Must preserve exact stdout output formatting matching the C version."
+    ],
+    "stdin_strategy": "auto",
+    "ub_risk_level": "low",
+    "ub_safety_plan": [],
+    "ownership_patterns": [
+      "Stack-allocated local variable with raw pointer aliases managed via unsafe blocks."
+    ],
+    "pointer_conversions": [
+      "Using raw pointer casts (`&mut var as *mut T`) to establish multi-level pointer linkages."
+    ],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [],
+    "stdlib_alternatives": {},
+    "semantic_differences": [],
+    "unsafe_required": true,
+    "unsafe_justification": "Raw pointer dereferences for multi-level indirection (int ***) require unsafe blocks in Rust.",
+    "dependencies": [],
+    "warnings": [
+      "Multi-level raw pointers require careful handling of lifetimes and mutability in unsafe blocks."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": [
+      "variable does not need to be mutable",
+      "1 warning emitted"
+    ]
+  },
+  "repair_history": [
+    {
+      "stage": "validation",
+      "attempt": 1,
+      "outcome": "FAILED",
+      "summary": "Used raw pointer instead of planned owned `let mut value: i32 = 100;` for `int value = 100;`."
+    },
+    {
+      "stage": "validation",
+      "attempt": 2,
+      "outcome": "FAILED",
+      "summary": "Used raw pointer instead of planned owned `let mut value: i32 = 100;` for `int value = 100;`."
+    },
+    {
+      "stage": "compilation",
+      "attempt": 1,
+      "outcome": "SUCCESS",
+      "summary": "Compilation Successful"
+    },
+    {
+      "stage": "behaviour",
+      "attempt": 1,
+      "outcome": "SUCCESS",
+      "summary": "All 1/1 tests passed"
+    }
+  ],
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 1,
+    "passed_tests": 1,
+    "failed_tests": 0,
+    "categories_covered": [
+      "normal_execution"
+    ],
+    "branch_coverage": {
+      "total_branches": 0,
+      "executed_branches": 0,
+      "uncovered_branches": 0,
+      "coverage_percent": 0.0,
+      "branches": [],
+      "executed_branch_ids": [],
+      "uncovered_details": []
+    },
+    "results": [
+      {
+        "test_case": {
+          "name": "default_execution",
+          "category": "normal_execution",
+          "stdin_data": "",
+          "args": [],
+          "description": ""
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Original value: 100\nAccess through ptr1: 100\nAccess through ptr2: 100\nAccess through ptr3: 100\nModified value: 500\nAfter modification through ptr3: 500\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Original value: 100\nAccess through ptr1: 100\nAccess through ptr2: 100\nAccess through ptr3: 100\nModified value: 500\nAfter modification through ptr3: 500\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "differences": []
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "NEEDS_MANUAL_REVIEW",
+    "verification_level": "BEHAVIOURALLY_VERIFIED",
+    "checklist": {
+      "compilation": "PASS",
+      "differential_testing": "PASS",
+      "memory_safety_analysis": "PASS",
+      "unsafe_code_review": "WARN",
+      "edge_case_testing": "PARTIAL"
+    },
+    "summary": "All 1 tests passed, but manual review is required due to safety/nondeterminism/unsupported construct flags.",
+    "unresolved_differences": [],
+    "memory_safety_notes": [
+      "Generated Rust code contains `unsafe` blocks requiring manual audit."
+    ],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": true,
+    "manual_review_required": true,
+    "manual_review_reasons": [
+      "Generated Rust uses `unsafe` code."
+    ],
+    "resolved_ub_findings": [],
+    "unresolved_ub_findings": [],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "variable does not need to be mutable",
+    "1 warning emitted",
+    "Multi-level raw pointers require careful handling of lifetimes and mutability in unsafe blocks."
+  ],
+  "manual_review_requirements": [
+    "Generated Rust uses `unsafe` code."
+  ],
+  "error_message": null
+}

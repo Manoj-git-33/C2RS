@@ -1,0 +1,202 @@
+{
+  "project_name": "j1939rm",
+  "c_files": [
+    "J1939Rm_lcfg.c",
+    "_J1939Rm_lcfg.c",
+    "J1939Rm.c"
+  ],
+  "h_files": [
+    "J1939Rm_cfg.h",
+    "J1939Rm_lcfg.h",
+    "_J1939Rm_cfg.h",
+    "_J1939Rm_lcfg.h",
+    "J1939Rm.h"
+  ],
+  "rust_files": [],
+  "c_line_count": 1146,
+  "rust_line_count": 0,
+  "dependency_graph": {
+    "c_files": [
+      "J1939Rm_lcfg.c",
+      "_J1939Rm_lcfg.c",
+      "J1939Rm.c"
+    ],
+    "h_files": [
+      "J1939Rm_cfg.h",
+      "J1939Rm_lcfg.h",
+      "_J1939Rm_cfg.h",
+      "_J1939Rm_lcfg.h",
+      "J1939Rm.h"
+    ],
+    "local_includes": {
+      "J1939Rm_cfg.h": [
+        "Com.h",
+        "Com_Types.h",
+        "J1939Nm.h",
+        "J1939Tp.h",
+        "J1939_Types.h"
+      ],
+      "J1939Rm_lcfg.h": [],
+      "_J1939Rm_cfg.h": [
+        "Com.h",
+        "Com_Types.h",
+        "J1939Nm.h",
+        "J1939Tp.h",
+        "J1939_Types.h"
+      ],
+      "_J1939Rm_lcfg.h": [],
+      "J1939Rm.h": [
+        "Com_Types.h",
+        "J1939_Types.h"
+      ],
+      "J1939Rm_lcfg.c": [
+        "J1939Rm_cfg.h"
+      ],
+      "_J1939Rm_lcfg.c": [
+        "J1939Rm_cfg.h"
+      ],
+      "J1939Rm.c": [
+        "Com.h",
+        "J1939Dcm.h",
+        "J1939Nm.h",
+        "J1939Rm.h",
+        "J1939Rm_cfg.h",
+        "J1939Tp.h",
+        "PduR.h",
+        "common.h",
+        "device_registers.h"
+      ]
+    },
+    "system_includes": {
+      "J1939Rm_cfg.h": [],
+      "J1939Rm_lcfg.h": [],
+      "_J1939Rm_cfg.h": [],
+      "_J1939Rm_lcfg.h": [],
+      "J1939Rm.h": [],
+      "J1939Rm_lcfg.c": [],
+      "_J1939Rm_lcfg.c": [],
+      "J1939Rm.c": []
+    },
+    "header_declarations": {
+      "J1939Rm_cfg.h": [],
+      "J1939Rm_lcfg.h": [],
+      "_J1939Rm_cfg.h": [],
+      "_J1939Rm_lcfg.h": [],
+      "J1939Rm.h": [
+        "J1939Rm_Init",
+        "J1939Rm_MainFunction",
+        "J1939Rm_TxConfirmation",
+        "J1939Rm_RxIndication",
+        "J1939Rm_SendRequest",
+        "J1939Rm_SendAck"
+      ]
+    },
+    "function_definitions": {
+      "J1939Rm_ProcessComRequest": "J1939Rm.c",
+      "J1939Rm_SendAcknowledgment": "J1939Rm.c",
+      "J1939Rm_ProcessReceivedRequest": "J1939Rm.c",
+      "J1939Rm_SendAck": "J1939Rm.c",
+      "J1939Rm_SendRequest": "J1939Rm.c",
+      "J1939Rm_TxConfirmation": "J1939Rm.c",
+      "J1939Rm_RxIndication": "J1939Rm.c",
+      "J1939Rm_MainFunction": "J1939Rm.c",
+      "J1939Rm_Init": "J1939Rm.c"
+    },
+    "cross_file_calls": {},
+    "type_definitions": {
+      "J1939Rm_RxPduTypeType_tag": "J1939Rm_cfg.h",
+      "J1939Rm_RxPduType_tag": "J1939Rm_cfg.h",
+      "J1939Rm_UserPgnCfgType_tag": "J1939Rm_cfg.h",
+      "J1939Rm_PduRoutingTableCfgType_tag": "J1939Rm_cfg.h",
+      "J1939Rm_RxPduTypeType": "J1939Rm_cfg.h",
+      "ChannelId": "J1939Rm_cfg.h",
+      "UserPgn": "J1939Rm_cfg.h",
+      "LowerLevelPduId": "J1939Rm_cfg.h",
+      "defines": "_J1939Rm_cfg.h",
+      "J1939Rm_ExtIdInfoType_tag": "J1939Rm.h",
+      "J1939Rm_ExtIdType": "J1939Rm.h",
+      "ExtIdType": "J1939Rm.h"
+    },
+    "type_dependencies": {
+      "J1939Rm.c": [
+        "J1939Rm_RxPduTypeType -> J1939Rm_cfg.h"
+      ]
+    },
+    "global_variables": [
+      "J1939Rm_AckBuffer",
+      "J1939Rm_AckIsPending",
+      "J1939Rm_AckMetaData",
+      "J1939Rm_ModuleInitialized",
+      "J1939Rm_PduRoutingTableCfg",
+      "J1939Rm_RxPduConfig",
+      "J1939Rm_UserPgnConfig"
+    ],
+    "circular_dependencies": [],
+    "module_order": [
+      "J1939Rm_lcfg.c",
+      "_J1939Rm_lcfg.c",
+      "J1939Rm.c"
+    ],
+    "cargo_dependencies": []
+  },
+  "compilation": {
+    "compiled": false,
+    "binary_path": null,
+    "errors": [
+      {
+        "type": "compile_error",
+        "code": null,
+        "message": "error: failed to parse manifest at `C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\j1939rm\\Cargo.toml`\n\nCaused by:\n  no targets specified in the manifest\n  either src/lib.rs, src/main.rs, a [lib] section, or [[bin]] section must be present",
+        "line": null,
+        "column": null
+      }
+    ],
+    "warnings": [],
+    "raw_stderr": "error: failed to parse manifest at `C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\j1939rm\\Cargo.toml`\n\nCaused by:\n  no targets specified in the manifest\n  either src/lib.rs, src/main.rs, a [lib] section, or [[bin]] section must be present\n",
+    "attempt": 4,
+    "compile_time_seconds": 0.1163
+  },
+  "testing": {
+    "c_compiled": false,
+    "c_compile_error": "In file included from C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm_lcfg.c:44:\nC:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm_cfg.h:36:10: fatal error: Com_Types.h: No such file or directory\n   36 | #include \"Com_Types.h\"\n      |          ^~~~~~~~~~~~~\ncompilation terminated.\nIn file included from C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\_J1939Rm_lcfg.c:45:\nC:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm_cfg.h:36:10: fatal error: Com_Types.h: No such file or directory\n   36 | #include \"Com_Types.h\"\n      |          ^~~~~~~~~~~~~\ncompilation terminated.\nC:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm.c:34:10: fatal error: common.h: No such file or directory\n   34 | #include \"common.h\"\n      |          ^~~~~~~~~~\ncompilation terminated.",
+    "c_compile_time_seconds": 0.3034,
+    "rust_compiled": false,
+    "total_tests": 0,
+    "passed_tests": 0,
+    "failed_tests": 0,
+    "nondeterministic_detected": false,
+    "categories_covered": [],
+    "branch_coverage": null,
+    "testing_limitations": [
+      "C project compilation failed: In file included from C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm_lcfg.c:44:\nC:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm_cfg.h:36:10: fatal error: Com_Types.h: No such file or directory\n   36 | #include \"Com_Types.h\"\n      |          ^~~~~~~~~~~~~\ncompilation terminated.\nIn file included from C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\_J1939Rm_lcfg.c:45:\nC:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm_cfg.h:36:10: fatal error: Com_Types.h: No such file or directory\n   36 | #include \"Com_Types.h\"\n      |          ^~~~~~~~~~~~~\ncompilation terminated.\nC:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-37487b58ca\\workspace\\proj_j1939rml8y6o3l1\\c_project\\J1939Rm.c:34:10: fatal error: common.h: No such file or directory\n   34 | #include \"common.h\"\n      |          ^~~~~~~~~~\ncompilation terminated.",
+      "Rust Cargo binary unavailable."
+    ],
+    "results": [],
+    "blocked_tests": 0
+  },
+  "verification": {
+    "status": "COMPILATION_FAILED",
+    "verification_level": null,
+    "checklist": {
+      "compilation": "FAIL",
+      "differential_testing": "NOT_RUN",
+      "memory_safety_analysis": "PASS",
+      "unsafe_code_review": "PASS",
+      "edge_case_testing": "NOT_RUN"
+    },
+    "summary": "Generated Rust code failed to compile within the retry limit.",
+    "unresolved_differences": [],
+    "memory_safety_notes": [
+      "Zero `unsafe` blocks observed (note: absence of `unsafe` alone does not prove absence of integer overflow, logic errors, or bounds panics)."
+    ],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": true,
+    "manual_review_reasons": [
+      "Rust compilation failed."
+    ],
+    "resolved_ub_findings": [],
+    "unresolved_ub_findings": [],
+    "formal_equivalence_claimed": false
+  }
+}

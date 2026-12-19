@@ -1,0 +1,314 @@
+{
+  "original_c_file": "uninitialized_test.c",
+  "generated_rust_file": "uninitialized_test.rs",
+  "generated_rust_source": "fn main() {\n    let value: i32 = 0;\n    println!(\"Value: {}\", value);\n}\n",
+  "migration_assessment": {
+    "rust_generation": "SUCCESS",
+    "rust_compilation": "SUCCESS",
+    "semantic_equivalence": "BLOCKED_UB",
+    "migration_risk": "HIGH",
+    "critical_ub_detected": true,
+    "manual_review_required": true
+  },
+  "migration_timestamp": "2026-12-18T17:22:05.966230+00:00",
+  "final_state": "NEEDS_MANUAL_REVIEW",
+  "analyzer_results": {
+    "file": "uninitialized_test.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\advanced\\uninitialized_test.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf"
+        ],
+        "line_start": 3,
+        "line_end": 9
+      }
+    ],
+    "variables": [
+      "value"
+    ],
+    "variable_details": [
+      {
+        "name": "value",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "functions",
+      "io"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Reading uninitialized variables in C leads to undefined behavior, whereas Rust enforces strict definite initialization rules and will reject code that attempts to read an uninitialized variable at compile time."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "The program declares an uninitialized local integer variable and attempts to print its value using printf, resulting in undefined behavior due to reading uninitialized stack memory.",
+    "memory_profile": {
+      "pointer_usage": false,
+      "pointer_declarations": [],
+      "pointer_dereference_count": 0,
+      "address_of_count": 0,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "low",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "low",
+      "memory_safety_risks": [
+        "Use of uninitialized local variable 'value' in printf."
+      ]
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [
+        {
+          "category": "uninitialized_variables",
+          "severity": "high",
+          "line": 6,
+          "message": "Variable `value` may be used before initialization.",
+          "rust_implication": "Rust requires explicit initialization before use."
+        }
+      ],
+      "categories_flagged": [
+        "uninitialized_variables"
+      ],
+      "has_critical_ub": true,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32"
+    },
+    "function_mappings": {
+      "printf": "println!"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int value;",
+        "planned_rust_representation": "let value: i32 = 0;",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Rust requires explicit initialization to prevent undefined behavior from reading uninitialized stack memory."
+      },
+      {
+        "c_construct": "printf(\"Value: %d\\n\", value);",
+        "planned_rust_representation": "println!(\"Value: {}\", value);",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Standard Rust macro println! replaces printf safely with type safety."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "Uninitialized local variable declaration",
+        "rust_simplification": "Explicitly initialized variable with a default value",
+        "reason": "Prevents undefined behavior by satisfying Rust's definite initialization rules.",
+        "behavior_preserved": false,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables.",
+      "Ensure all variables are initialized before use.",
+      "Prefer idiomatic formatting and macros over C-style IO functions."
+    ],
+    "compatibility_constraints": [
+      "Standard main function signature returning i32."
+    ],
+    "stdin_strategy": "auto",
+    "ub_risk_level": "high",
+    "ub_safety_plan": [
+      {
+        "ub_category": "uninitialized_variables",
+        "severity": "high",
+        "line": 6,
+        "rust_strategy": "Initialize all variables explicitly before reading.",
+        "required_pattern_hint": "let ",
+        "behavioural_difference_note": "Uninitialized stack reads in C are UB; Rust requires deterministic initialization."
+      }
+    ],
+    "ownership_patterns": [
+      "Local primitive types use standard stack copy semantics."
+    ],
+    "pointer_conversions": [],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [],
+    "stdlib_alternatives": {},
+    "semantic_differences": [
+      "Reading an uninitialized variable in C results in undefined behavior (often reading arbitrary stack garbage), whereas Rust prevents this at compile time by requiring definite initialization."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [
+      "The original C program reads an uninitialized variable, which is undefined behavior. The Rust migration initializes this variable to 0 for safety."
+    ],
+    "unsupported_features": []
+  },
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": true,
+    "attempts": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "repair_history": [
+    {
+      "stage": "validation",
+      "attempt": 1,
+      "outcome": "SUCCESS",
+      "summary": "Generated Rust matches Migration Plan"
+    },
+    {
+      "stage": "compilation",
+      "attempt": 1,
+      "outcome": "SUCCESS",
+      "summary": "Compilation Successful"
+    }
+  ],
+  "testing_summary": {
+    "c_compiled": true,
+    "rust_compiled": true,
+    "total_tests": 1,
+    "passed_tests": 0,
+    "failed_tests": 1,
+    "categories_covered": [
+      "normal_execution"
+    ],
+    "branch_coverage": {
+      "total_branches": 0,
+      "executed_branches": 0,
+      "uncovered_branches": 0,
+      "coverage_percent": 0.0,
+      "branches": [],
+      "executed_branch_ids": [],
+      "uncovered_details": []
+    },
+    "results": [
+      {
+        "test_case": {
+          "name": "default_execution",
+          "category": "normal_execution",
+          "stdin_data": "",
+          "args": [],
+          "description": ""
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Value: 32759\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Value: 0\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": false,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": false,
+        "differences": [
+          "stdout mismatch: C='Value: 32759\\n' vs Rust='Value: 0\\n'"
+        ]
+      }
+    ],
+    "limitations": []
+  },
+  "verification": {
+    "status": "NEEDS_MANUAL_REVIEW",
+    "verification_level": "COMPILED",
+    "checklist": {
+      "compilation": "PASS",
+      "differential_testing": "BLOCKED_UB",
+      "memory_safety_analysis": "WARN",
+      "unsafe_code_review": "PASS",
+      "edge_case_testing": "PARTIAL"
+    },
+    "summary": "Critical undefined behaviour was detected in the original C source. Compilation and observed test results do not establish behavioural equivalence. Resolve the source-level UB before claiming a verified migration.",
+    "unresolved_differences": [],
+    "memory_safety_notes": [
+      "Zero `unsafe` blocks observed (note: absence of `unsafe` alone does not prove absence of integer overflow, logic errors, or bounds panics).",
+      "Critical source-level undefined behaviour prevents a reliable behavioural equivalence claim."
+    ],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": true,
+    "manual_review_reasons": [
+      "Critical C Undefined Behaviour detected (uninitialized_variables); review Rust safety semantics.",
+      "Migration blocked from verification due to critical C UB: uninitialized_variables."
+    ],
+    "resolved_ub_findings": [],
+    "unresolved_ub_findings": [
+      "Critical source-level UB: uninitialized_variables"
+    ],
+    "formal_equivalence_claimed": false
+  },
+  "remaining_warnings": [
+    "The original C program reads an uninitialized variable, which is undefined behavior. The Rust migration initializes this variable to 0 for safety."
+  ],
+  "manual_review_requirements": [
+    "Critical C Undefined Behaviour detected (uninitialized_variables); review Rust safety semantics.",
+    "Migration blocked from verification due to critical C UB: uninitialized_variables."
+  ],
+  "error_message": null
+}

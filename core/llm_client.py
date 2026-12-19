@@ -34,6 +34,7 @@ class LLMClient:
             from core.providers.gemini_provider import GeminiProvider
             provider: LLMProvider = GeminiProvider(
                 api_key=settings.gemini_api_key,
+                backup_api_key=settings.gemini_backup_api_key,
                 model=settings.gemini_model,
                 fallback_model=settings.gemini_fallback_model,
                 timeout_seconds=settings.llm_timeout_seconds,

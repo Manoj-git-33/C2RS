@@ -59,6 +59,42 @@ class StateManager:
         md_path = self.reports_dir / f"{stem}_report.md"
 
         warnings: list[str] = []
+
+        # Read the actual generated Rust source.
+        generated_rust_source = None
+        if record.rust_path:
+            generated_path = Path(record.rust_path)
+            if generated_path.is_file():
+                generated_rust_source = generated_path.read_text(
+                    encoding="utf-8",
+                    errors="replace",
+                )
+
+        # Build a deterministic migration assessment.
+        critical_ub = bool(
+            analysis and analysis.ub_report.has_critical_ub
+        )
+
+        migration_risk = (
+            "high"
+            if critical_ub
+            else analysis.memory_profile.migration_risk_level
+            if analysis
+            else "unknown"
+        )
+
+        semantic_equivalence = (
+            "BLOCKED_UB"
+            if critical_ub
+            else verification.checklist.differential_testing
+            if verification
+            else "NOT_RUN"
+        )
+
+        manual_review_required = (
+            critical_ub
+            or bool(verification and verification.manual_review_reasons)
+        )
         if compilation:
             warnings.extend(compilation.warnings)
         if plan:
@@ -67,6 +103,28 @@ class StateManager:
         payload = {
             "original_c_file": record.source_file,
             "generated_rust_file": record.rust_file,
+            "generated_rust_source": generated_rust_source, 
+            "migration_assessment": {
+                "rust_generation": (
+                    "SUCCESS" if record.rust_file else "FAILED"
+                ),
+                "rust_compilation": (
+                    "SUCCESS"
+                    if compilation and compilation.compiled
+                    else "FAILED"
+                    if compilation
+                    else "NOT_RUN"
+                ),
+                "semantic_equivalence": semantic_equivalence,
+                "migration_risk": migration_risk.upper(),
+                "critical_ub_detected": critical_ub,
+                "manual_review_required": manual_review_required,
+                "analyzer_reported_risk": (
+                    analysis.memory_profile.migration_risk_level.upper()
+                    if analysis else "UNKNOWN"
+                ),
+                "effective_migration_risk": migration_risk.upper(),
+            },
             "migration_timestamp": datetime.now(timezone.utc).isoformat(),
             "final_state": record.state.value,
             "analyzer_results": analysis.model_dump() if analysis else None,
@@ -118,9 +176,36 @@ class StateManager:
     ) -> list[str]:
         analysis_status = "SUCCESS" if analysis and analysis.parse_success else "FAILED/PARTIAL"
         migration_status = "SUCCESS" if record.rust_file else "FAILED"
+        critical_ub = bool(
+            analysis and analysis.ub_report.has_critical_ub
+        )
+
+        migration_risk = (
+            "high"
+            if critical_ub
+            else analysis.memory_profile.migration_risk_level
+            if analysis
+            else "unknown"
+        )
+
+        semantic_equivalence = (
+            "BLOCKED_UB"
+            if critical_ub
+            else verification.checklist.differential_testing
+            if verification
+            else "NOT_RUN"
+        )
+
+        manual_review_required = (
+            critical_ub
+            or bool(verification and verification.manual_review_reasons)
+        )
         compile_status = "SUCCESS" if compilation and compilation.compiled else "FAILED"
         if test_suite and test_suite.c_compiled and test_suite.total_tests > 0:
-            test_status = "SUCCESS" if test_suite.failed_tests == 0 else "FAILED"
+            if verification and verification.checklist.differential_testing == "BLOCKED_UB":
+                test_status = "EXECUTED - EQUIVALENCE BLOCKED BY UB"
+            else:
+                test_status = "SUCCESS" if test_suite.failed_tests == 0 else "FAILED"
         else:
             test_status = "NOT_RUN"
         ver_status = verification.status.value if verification else record.state.value
@@ -135,7 +220,8 @@ class StateManager:
             "| Stage | Status |",
             "|---|---|",
             f"| Code Analysis | {analysis_status} |",
-            f"| Migration | {migration_status} |",
+            f"| Rust Generation | {migration_status} |",
+            f"| Semantic Equivalence | {semantic_equivalence} |",
             f"| Rust Compilation | {compile_status} (attempts: {record.compile_attempts}) |",
             f"| Automated Testing | {test_status} |",
             f"| Verification | {ver_status} |",
@@ -145,12 +231,15 @@ class StateManager:
             f"- **Failed:** {test_suite.failed_tests if test_suite else 0}",
             f"- **Test Categories:** {', '.join(test_suite.categories_covered) if test_suite and test_suite.categories_covered else 'None'}",
             f"- **Final Status:** `{ver_status}`",
+            f"- **Migration Risk:** `{migration_risk.upper()}`",
+            f"- **Manual Review Required:** `{manual_review_required}`",
             "",
         ]
 
         if verification:
             chk = verification.checklist
             lvl = verification.verification_level.value if verification.verification_level else "FAILED"
+
             lines.extend([
                 "## C2RS Verification Scorecard",
                 "| Check | Status |",
@@ -165,6 +254,17 @@ class StateManager:
                 "",
             ])
 
+            if chk.differential_testing == "BLOCKED_UB":
+                lines.extend([
+                    "### Differential Testing Status",
+                    "- **Status:** BLOCKED_UB",
+                    f"- **Tests Executed:** {test_suite.total_tests if test_suite else 0}",
+                    "- **Equivalence Result:** Not claimable",
+                    "- **Reason:** Critical undefined behaviour was detected in the original C source.",
+                    "- **Interpretation:** The original C program contains undefined behaviour. Its observed output cannot serve as a reliable reference for semantic equivalence.",
+                    "- **Diagnostic Note:** Raw C and Rust output differences are retained for debugging, but do not establish semantic equivalence.",
+                    "",
+                ])
         if analysis:
             mp = analysis.memory_profile
             lines.extend([
@@ -182,7 +282,7 @@ class StateManager:
                 f"| Memory deallocation | {'Yes' if mp.memory_deallocation else 'No'} ({mp.deallocation_count} free calls) |",
                 f"| Ownership complexity | {mp.ownership_complexity.capitalize()} |",
                 f"| Unsafe Rust potentially required | {'Yes' if mp.unsafe_rust_potentially_required else 'No'} |",
-                f"| Migration risk | {mp.migration_risk_level.capitalize()} |",
+                f"| Migration risk | {migration_risk.capitalize()} |",
                 "",
             ])
             if mp.memory_safety_risks:
@@ -288,4 +388,23 @@ class StateManager:
         if record.error_message:
             lines.extend(["## Error Details", f"```\n{record.error_message}\n```", ""])
 
+        if record.rust_path:
+            generated_path = Path(record.rust_path)
+
+            if generated_path.is_file():
+                generated_source = generated_path.read_text(
+                    encoding="utf-8",
+                    errors="replace",
+                )
+
+                lines.extend([
+                    "## Actual Generated Rust Source",
+                    "",
+                    "This is the source generated by C2RS, not the planned representation.",
+                    "",
+                    "```rust",
+                    generated_source.rstrip(),
+                    "```",
+                    "",
+                ])  
         return lines

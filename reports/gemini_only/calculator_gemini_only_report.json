@@ -1,0 +1,272 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T18:22:48.009624+00:00",
+  "source_file": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\basic\\calculator.c",
+  "rust_file": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\output\\gemini_only\\calculator.rs",
+  "success": true,
+  "elapsed_seconds": 39.9854,
+  "source_lines": 24,
+  "rust_lines": 45,
+  "analysis": {
+    "file": "calculator.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\basic\\calculator.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf",
+          "scanf"
+        ],
+        "line_start": 3,
+        "line_end": 25
+      }
+    ],
+    "variables": [
+      "a",
+      "b"
+    ],
+    "variable_details": [
+      {
+        "name": "a",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "b",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "if-else statement",
+      "binary arithmetic operations",
+      "formatted I/O"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Uninitialized local variables 'a' and 'b' passed to scanf can cause undefined behavior if input fails",
+      "Potential division by zero if input logic or conditions change, though guarded by an if-check here",
+      "Integer overflow on arithmetic operations (+) (-) (*) if inputs are extreme"
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [],
+    "parse_success": true,
+    "program_summary": "A basic command-line calculator program that takes two integer inputs from the user, performs addition, subtraction, multiplication, and division, and prints the results.",
+    "memory_profile": {
+      "pointer_usage": false,
+      "pointer_declarations": [],
+      "pointer_dereference_count": 0,
+      "address_of_count": 2,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "low",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "low",
+      "memory_safety_risks": []
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [
+        {
+          "category": "uninitialized_variables",
+          "severity": "medium",
+          "line": 5,
+          "message": "Variables 'a' and 'b' are declared without initialization and passed to scanf.",
+          "rust_implication": "Rust requires variables to be initialized before use, avoiding uninitialized memory reads."
+        }
+      ],
+      "categories_flagged": [
+        "uninitialized_variables"
+      ],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": {
+    "migration_strategy": "Idiomatic Rust",
+    "type_mappings": {
+      "int": "i32"
+    },
+    "function_mappings": {
+      "printf": "println! / print!",
+      "scanf": "std::io::stdin().read_line() / parsing"
+    },
+    "struct_mappings": {},
+    "decision_table": [
+      {
+        "c_construct": "int a, b",
+        "planned_rust_representation": "let mut a: i32; let mut b: i32;",
+        "ownership_mode": "mutable_borrow",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Variables are mutated via user input reads and need to be mutable stack bindings."
+      },
+      {
+        "c_construct": "printf(\"Enter first number: \");",
+        "planned_rust_representation": "print!(\"Enter first number: \"); std::io::stdout().flush().unwrap();",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Flushing stdout immediately preserves prompt visibility behavior before reading input."
+      },
+      {
+        "c_construct": "scanf(\"%d\", &a);",
+        "planned_rust_representation": "matching/parsing from stdin stream tokens",
+        "ownership_mode": "mutable_borrow",
+        "nullable": false,
+        "mutable": true,
+        "reason": "Replaces C scanf with idiomatic Rust buffered token parsing to populate local variable safely."
+      },
+      {
+        "c_construct": "binary arithmetic operations (+, -, *, /)",
+        "planned_rust_representation": "a + b, a - b, a * b, a / b",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Direct translation using standard arithmetic operators with type i32."
+      },
+      {
+        "c_construct": "if-else statement (b != 0)",
+        "planned_rust_representation": "if b != 0 { ... } else { ... }",
+        "ownership_mode": "copy",
+        "nullable": false,
+        "mutable": false,
+        "reason": "Direct control flow translation preserving division-by-zero safeguard."
+      }
+    ],
+    "simplification_decisions": [
+      {
+        "c_construct": "scanf uninitialized variable passing via address-of",
+        "rust_simplification": "Initialize variables directly from parsed tokens rather than passing uninitialized references",
+        "reason": "Eliminates undefined behavior and aligns with Rust's strict initialization rules.",
+        "behavior_preserved": true,
+        "api_compatibility_impact": "internal_only",
+        "requires_manual_review": false
+      }
+    ],
+    "code_quality_constraints": [
+      "Avoid unused variables and unnecessary helper wrappers.",
+      "Ensure stdout is explicitly flushed before reading from stdin to match C prompt behavior.",
+      "Use standard library line/token parsing for robust numeric input handling."
+    ],
+    "compatibility_constraints": [
+      "Command-line interface must print identical prompt texts and output formats."
+    ],
+    "stdin_strategy": "streaming_tokens",
+    "ub_risk_level": "medium",
+    "ub_safety_plan": [
+      {
+        "ub_category": "uninitialized_variables",
+        "severity": "medium",
+        "line": 5,
+        "rust_strategy": "Initialize all variables explicitly before reading.",
+        "required_pattern_hint": "let ",
+        "behavioural_difference_note": "Uninitialized stack reads in C are UB; Rust requires deterministic initialization."
+      }
+    ],
+    "ownership_patterns": [
+      "Stack-allocated primitives with explicit mutability where required for input population."
+    ],
+    "pointer_conversions": [],
+    "memory_strategy": "Stack allocation",
+    "rust_imports": [
+      "std::io::{self, Write}"
+    ],
+    "stdlib_alternatives": {
+      "scanf": "std::io::stdin().read_line() and .parse::<i32>()"
+    },
+    "semantic_differences": [
+      "Rust prevents uninitialized variable reads at compile time, whereas C exhibits undefined behavior if scanf fails."
+    ],
+    "unsafe_required": false,
+    "unsafe_justification": null,
+    "dependencies": [],
+    "warnings": [],
+    "unsupported_features": []
+  },
+  "generation": {
+    "rust_code": "use std::io::{self, BufRead, Write};\n\nfn next_i32<R: BufRead>(reader: &mut R, pending: &mut String) -> Option<i32> {\n    loop {\n        if let Some(token) = pending.split_whitespace().next().map(str::to_owned) {\n            let start = pending.len() - pending.trim_start().len();\n            pending.drain(..start + token.len());\n            return token.parse().ok();\n        }\n        pending.clear();\n        if reader.read_line(pending).ok()? == 0 {\n            return None;\n        }\n    }\n}\n\nfn main() {\n    let stdin = io::stdin();\n    let mut stdin_lock = stdin.lock();\n    let mut pending = String::new();\n\n    print!(\"Enter first number: \");\n    io::stdout().flush().unwrap();\n    let a = match next_i32(&mut stdin_lock, &mut pending) {\n        Some(val) => val,\n        None => return,\n    };\n\n    print!(\"Enter second number: \");\n    io::stdout().flush().unwrap();\n    let b = match next_i32(&mut stdin_lock, &mut pending) {\n        Some(val) => val,\n        None => return,\n    };\n\n    println!(\"Addition = {}\", a + b);\n    println!(\"Subtraction = {}\", a - b);\n    println!(\"Multiplication = {}\", a * b);\n\n    if b != 0 {\n        println!(\"Division = {}\", a / b);\n    } else {\n        println!(\"Division not possible\");\n    }\n}",
+    "explanation": "Translated the C calculator program to safe, idiomatic Rust. Replaced scanf with the streaming token reader strategy using BufRead to correctly handle whitespace-delimited inputs and prompt flushing. Handled division-by-zero safely and ensured variables are properly initialized to avoid uninitialized memory undefined behavior.",
+    "unsafe_used": false,
+    "notes": [
+      "Used streaming token reader to mimic scanf behavior.",
+      "Explicitly flushed stdout before reading inputs to preserve C prompt visibility."
+    ]
+  },
+  "gemini_review": {
+    "approved": true,
+    "confidence": 95,
+    "summary": "The generated Rust code accurately replicates the functionality of the original C program, translating uninitialized variables and scanf logic into robust, idiomatic Rust token-parsing while preserving all output formats, prompts, and arithmetic/division-by-zero safeguards.",
+    "correctness_risks": [],
+    "missing_behaviors": [],
+    "memory_safety_concerns": [],
+    "compatibility_concerns": [],
+    "suggested_fixes": [],
+    "suggested_test_cases": [
+      "Test with standard positive integer inputs such as '10' and '5'.",
+      "Test division by zero by entering '10' and '0' to verify the fallback branch prints 'Division not possible'.",
+      "Test negative integers and arithmetic boundary/overflow conditions."
+    ]
+  },
+  "token_usage": {
+    "prompt_tokens": 14071,
+    "completion_tokens": 2813,
+    "total_tokens": 16884
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": null
+}

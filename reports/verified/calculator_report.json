@@ -1,0 +1,210 @@
+{
+  "original_c_file": "calculator.c",
+  "generated_rust_file": null,
+  "generated_rust_source": null,
+  "migration_assessment": {
+    "rust_generation": "FAILED",
+    "rust_compilation": "NOT_RUN",
+    "semantic_equivalence": "NOT_RUN",
+    "migration_risk": "LOW",
+    "critical_ub_detected": false,
+    "manual_review_required": false,
+    "analyzer_reported_risk": "LOW",
+    "effective_migration_risk": "LOW"
+  },
+  "migration_timestamp": "2026-12-18T18:10:20.585617+00:00",
+  "final_state": "FAILED",
+  "analyzer_results": {
+    "file": "calculator.c",
+    "file_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\basic\\calculator.c",
+    "functions": [
+      "main"
+    ],
+    "function_details": [
+      {
+        "name": "main",
+        "return_type": "int",
+        "parameters": [],
+        "calls": [
+          "printf",
+          "scanf"
+        ],
+        "line_start": 3,
+        "line_end": 24
+      }
+    ],
+    "variables": [
+      "a",
+      "b"
+    ],
+    "variable_details": [
+      {
+        "name": "a",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      },
+      {
+        "name": "b",
+        "data_type": "int",
+        "scope": "local",
+        "is_pointer": false,
+        "is_array": false
+      }
+    ],
+    "data_types": [
+      "int"
+    ],
+    "structs": [],
+    "enums": [],
+    "constructs": [
+      "conditionals",
+      "functions",
+      "io"
+    ],
+    "dependencies": [
+      "stdio.h"
+    ],
+    "external_libraries": [],
+    "macros": [],
+    "io_operations": [
+      "printf",
+      "scanf"
+    ],
+    "error_handling_patterns": [
+      "Conditional check to prevent division by zero during the division operation."
+    ],
+    "pointers": false,
+    "dynamic_memory": false,
+    "has_nondeterminism": false,
+    "complexity": "basic",
+    "migration_risks": [
+      "Return values of `scanf` are not checked, which can leave variables uninitialized or lead to undefined behavior upon invalid input conversion or EOF.",
+      "Potential signed integer overflow during addition, subtraction, and multiplication operations.",
+      "Potential division by zero or division overflow if `b` is -1 and `a` is the minimum value of a signed 32-bit integer."
+    ],
+    "unsupported_constructs": [],
+    "parse_diagnostics": [
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 8,
+        "column": 5
+      },
+      {
+        "severity": "warning",
+        "message": "'scanf' is deprecated: This function or variable may be unsafe. Consider using scanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.",
+        "line": 11,
+        "column": 5
+      }
+    ],
+    "parse_success": true,
+    "program_summary": "A basic calculator program written in C that prompts the user to input two integers, performs basic arithmetic operations (addition, subtraction, multiplication, and division), and prints the results to standard output.",
+    "memory_profile": {
+      "pointer_usage": false,
+      "pointer_declarations": [],
+      "pointer_dereference_count": 0,
+      "address_of_count": 2,
+      "dynamic_allocation": false,
+      "allocation_functions": [],
+      "allocation_count": 0,
+      "memory_deallocation": false,
+      "deallocation_count": 0,
+      "pointer_arithmetic_detected": false,
+      "ownership_complexity": "low",
+      "unsafe_rust_potentially_required": false,
+      "migration_risk_level": "low",
+      "memory_safety_risks": [
+        "Use of uninitialized variables `a` and `b` if `scanf` fails to read input correctly."
+      ]
+    },
+    "type_profile": {
+      "structs": [],
+      "unions": [],
+      "enums": [],
+      "typedefs": [],
+      "arrays": [],
+      "function_pointers": [],
+      "const_qualifiers": [],
+      "volatile_qualifiers": [],
+      "integer_types": [
+        {
+          "c_type": "int",
+          "bit_width": 32,
+          "signed": true,
+          "suggested_rust_type": "i32"
+        }
+      ]
+    },
+    "ub_report": {
+      "findings": [
+        {
+          "category": "uninitialized_variables",
+          "severity": "medium",
+          "line": 8,
+          "message": "Return value of `scanf` is not checked at the call site; if input conversion fails, one or more destination values may remain uninitialized.",
+          "rust_implication": "Check that the number of successfully converted fields matches the expected count before reading destination variables."
+        },
+        {
+          "category": "uninitialized_variables",
+          "severity": "medium",
+          "line": 11,
+          "message": "Return value of `scanf` is not checked at the call site; if input conversion fails, one or more destination values may remain uninitialized.",
+          "rust_implication": "Check that the number of successfully converted fields matches the expected count before reading destination variables."
+        },
+        {
+          "category": "integer_overflow",
+          "severity": "low",
+          "line": 13,
+          "message": "Signed integer `+` operation `a + b` may overflow (UB in C).",
+          "rust_implication": "Rust panics in debug mode and wraps in release; use `wrapping_*` or `checked_*` if needed."
+        },
+        {
+          "category": "integer_overflow",
+          "severity": "low",
+          "line": 14,
+          "message": "Signed integer `-` operation `a - b` may overflow (UB in C).",
+          "rust_implication": "Rust panics in debug mode and wraps in release; use `wrapping_*` or `checked_*` if needed."
+        },
+        {
+          "category": "integer_overflow",
+          "severity": "low",
+          "line": 15,
+          "message": "Signed integer `*` operation `a * b` may overflow (UB in C).",
+          "rust_implication": "Rust panics in debug mode and wraps in release; use `wrapping_*` or `checked_*` if needed."
+        }
+      ],
+      "categories_flagged": [
+        "integer_overflow",
+        "uninitialized_variables"
+      ],
+      "has_critical_ub": false,
+      "sanitizer_notes": []
+    }
+  },
+  "migration_plan": null,
+  "identified_unsupported_constructs": [],
+  "compilation_status": {
+    "compiled": false,
+    "attempts": 0,
+    "errors": [],
+    "warnings": []
+  },
+  "repair_history": [],
+  "testing_summary": {
+    "c_compiled": false,
+    "rust_compiled": false,
+    "total_tests": 0,
+    "passed_tests": 0,
+    "failed_tests": 0,
+    "categories_covered": [],
+    "branch_coverage": null,
+    "results": [],
+    "limitations": []
+  },
+  "verification": null,
+  "remaining_warnings": [],
+  "manual_review_requirements": [],
+  "error_message": "Gemini API failed on all configured models ['gemini-2.5-flash', 'gemini-3.5-flash-lite']. Last error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+}

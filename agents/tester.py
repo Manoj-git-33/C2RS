@@ -103,6 +103,55 @@ class TesterAgent:
         err = outcome.error_message or outcome.stderr or "GCC compilation failed"
         return None, err.strip(), elapsed
 
+    def compile_c_ubsan(
+        self, c_source_path: Path, workdir: Path
+    ) -> tuple[Optional[Path], Optional[str], float]:
+        """Compile C with UndefinedBehaviorSanitizer."""
+
+        local_c = workdir / c_source_path.name
+
+        if not local_c.exists():
+            shutil.copy2(c_source_path, local_c)
+
+        ext = ".exe" if os.name == "nt" else ""
+        c_binary = workdir / f"{c_source_path.stem}_ubsan{ext}"
+
+        cmd = [
+            self.gcc_path,
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=undefined",
+            "-g",
+            str(local_c),
+            "-o",
+            str(c_binary),
+        ]
+
+        t0 = time.perf_counter()
+
+        outcome = self.execution_manager.run_command(
+            cmd=cmd,
+            cwd=workdir,
+            timeout_seconds=30,
+        )
+
+        elapsed = round(time.perf_counter() - t0, 4)
+
+        if outcome.executed and outcome.exit_code == 0 and c_binary.exists():
+            return c_binary, None, elapsed
+
+        err = outcome.error_message or outcome.stderr or "UBSan compilation unavailable"
+        return None, err.strip(), elapsed
+
+    @staticmethod
+    def _detect_runtime_ub(stderr: str) -> list[str]:
+        """Extract UBSan runtime errors."""
+
+        return [
+            line.strip()
+            for line in stderr.splitlines()
+            if "runtime error:" in line.lower()
+        ]
+    
     def generate_test_cases(
         self,
         c_source_path: Path,
@@ -239,9 +288,21 @@ class TesterAgent:
             )
 
         cases = test_cases or self.generate_test_cases(c_source_path, analysis)
+
+        # Compile a separate C binary with UndefinedBehaviorSanitizer.
+        ubsan_binary, ubsan_error, _ = self.compile_c_ubsan(
+            c_source_path, workdir
+        )
+
+        if ubsan_binary is None:
+            limitations.append(
+                f"Runtime UB detection unavailable: {ubsan_error}"
+            )
+
         results: list[TestCaseResult] = []
         passed = 0
         failed = 0
+        blocked = 0
 
         for tc in cases:
             c_out = self.execution_manager.run_command(

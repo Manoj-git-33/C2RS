@@ -1,0 +1,27 @@
+{
+  "mode": "pure_gemini_only_experiment",
+  "generated_at": "2026-12-18T16:34:10.745357+00:00",
+  "source_file": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\advanced\\triple_pointer.c",
+  "rust_file": null,
+  "success": false,
+  "elapsed_seconds": 44.0574,
+  "source_lines": 23,
+  "rust_lines": 0,
+  "analysis": null,
+  "migration_plan": null,
+  "generation": null,
+  "gemini_review": null,
+  "token_usage": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  },
+  "verification_boundary": {
+    "compiler_executed": false,
+    "runtime_tests_executed": false,
+    "clang_executed": false,
+    "transpiler_executed": false,
+    "claim": "AI-reviewed only; compilation, behavioral equivalence and memory safety are NOT independently verified."
+  },
+  "error": "Gemini API call failed after retries on ['gemini-2.5-flash', 'gemini-3.5-flash-lite']: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+}

@@ -1,0 +1,434 @@
+{
+  "project_name": "multi_file",
+  "project_status": "VERIFIED",
+  "c_files": [
+    "main.c",
+    "math_utils.c"
+  ],
+  "h_files": [
+    "math_utils.h"
+  ],
+  "rust_files": [
+    "src\\math_utils.rs",
+    "src\\main.rs"
+  ],
+  "c_line_count": 52,
+  "rust_line_count": 67,
+  "total_functions_analyzed": 3,
+  "pointer_operations_count": 3,
+  "dynamic_allocations_count": 0,
+  "memory_issues_detected": 0,
+  "unsafe_blocks_count": 0,
+  "cargo_test_passed": true,
+  "clippy_warnings": [],
+  "unsupported_constructs": [],
+  "dependency_graph": {
+    "c_files": [
+      "main.c",
+      "math_utils.c"
+    ],
+    "h_files": [
+      "math_utils.h"
+    ],
+    "local_includes": {
+      "math_utils.h": [],
+      "main.c": [
+        "math_utils.h"
+      ],
+      "math_utils.c": [
+        "math_utils.h"
+      ]
+    },
+    "system_includes": {
+      "math_utils.h": [],
+      "main.c": [
+        "stdio.h"
+      ],
+      "math_utils.c": []
+    },
+    "header_declarations": {
+      "math_utils.h": [
+        "compute_pair",
+        "safe_divide"
+      ]
+    },
+    "function_definitions": {
+      "main": "main.c",
+      "compute_pair": "math_utils.c",
+      "safe_divide": "math_utils.c"
+    },
+    "cross_file_calls": {
+      "main.c": [
+        "compute_pair -> math_utils.c",
+        "safe_divide -> math_utils.c"
+      ]
+    },
+    "type_definitions": {
+      "sum": "math_utils.h"
+    },
+    "type_dependencies": {},
+    "global_variables": [],
+    "duplicate_declarations": [],
+    "circular_dependencies": [],
+    "module_order": [
+      "math_utils.c",
+      "main.c"
+    ],
+    "cargo_dependencies": []
+  },
+  "compilation": {
+    "compiled": true,
+    "binary_path": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-9d19220579\\workspace\\proj_multi_file7px1fqge\\multi_file\\target\\debug\\multi_file.exe",
+    "errors": [],
+    "warnings": [],
+    "raw_stderr": "   Compiling multi_file v0.1.0 (C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\web\\data\\migrations\\mig-9d19220579\\workspace\\proj_multi_file7px1fqge\\multi_file)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.42s\n",
+    "attempt": 1,
+    "compile_time_seconds": 2.5421,
+    "rustc_version": null
+  },
+  "testing": {
+    "c_compiled": true,
+    "c_compile_error": null,
+    "c_compile_time_seconds": 1.8141,
+    "rust_compiled": true,
+    "total_tests": 9,
+    "passed_tests": 9,
+    "failed_tests": 0,
+    "nondeterministic_detected": false,
+    "categories_covered": [
+      "arithmetic",
+      "boundary_testing",
+      "control_flow",
+      "invalid_inputs",
+      "normal_execution"
+    ],
+    "branch_coverage": null,
+    "fuzz_tests_run": 0,
+    "fuzz_failures_saved": [],
+    "testing_limitations": [],
+    "results": [
+      {
+        "test_case": {
+          "name": "normal_positive_values",
+          "category": "normal_execution",
+          "stdin_data": "10 5\n",
+          "args": [],
+          "description": "Tests normal execution with positive integers for a and b.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 15\nProduct = 50\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 15\nProduct = 50\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "normal_negative_values",
+          "category": "normal_execution",
+          "stdin_data": "-4 -2\n",
+          "args": [],
+          "description": "Tests normal execution with negative integers.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = -6\nProduct = 8\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = -6\nProduct = 8\nDivision = 2\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_zero_denominator",
+          "category": "boundary_testing",
+          "stdin_data": "10 0\n",
+          "args": [],
+          "description": "Tests division by zero, exercising the else branch of the ok check.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 10\nProduct = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 10\nProduct = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "boundary_int_limits",
+          "category": "boundary_testing",
+          "stdin_data": "2147483647 -1\n",
+          "args": [],
+          "description": "Tests boundary values near maximum integer limits.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 2147483646\nProduct = -2147483647\nDivision = -2147483647\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 2147483646\nProduct = -2147483647\nDivision = -2147483647\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "arithmetic_zero_inputs",
+          "category": "arithmetic",
+          "stdin_data": "0 0\n",
+          "args": [],
+          "description": "Tests arithmetic operations with zeros.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 0\nProduct = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 0\nProduct = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "control_flow_division_success",
+          "category": "control_flow",
+          "stdin_data": "20 4\n",
+          "args": [],
+          "description": "Tests control flow where safe_divide succeeds, entering the 'if (ok)' branch.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 24\nProduct = 80\nDivision = 5\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 24\nProduct = 80\nDivision = 5\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "control_flow_division_failure",
+          "category": "control_flow",
+          "stdin_data": "5 0\n",
+          "args": [],
+          "description": "Tests control flow where safe_divide fails, entering the 'else' branch of 'if (ok)'.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Sum = 5\nProduct = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Sum = 5\nProduct = 0\nDivision not possible\n",
+          "stderr": "",
+          "exit_code": 0,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_inputs_non_integers",
+          "category": "invalid_inputs",
+          "stdin_data": "abc def\n",
+          "args": [],
+          "description": "Tests invalid input where scanf fails to read two integers, triggering the if branch on line 6.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      },
+      {
+        "test_case": {
+          "name": "invalid_inputs_empty",
+          "category": "invalid_inputs",
+          "stdin_data": "",
+          "args": [],
+          "description": "Tests empty stdin input, triggering scanf failure.",
+          "is_ub_or_invalid_c": false,
+          "float_tolerance": null
+        },
+        "c_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "rust_outcome": {
+          "executed": true,
+          "stdout": "Invalid input\n",
+          "stderr": "",
+          "exit_code": 1,
+          "timed_out": false,
+          "error_message": null
+        },
+        "execution_success": true,
+        "output_equivalent": true,
+        "exit_code_equivalent": true,
+        "behaviourally_equivalent": true,
+        "equivalence_classification": "BEHAVIOUR_PRESERVED",
+        "differences": []
+      }
+    ]
+  },
+  "verification": {
+    "status": "VERIFIED",
+    "verification_level": "FULLY_VERIFIED",
+    "behaviour_classification": "BEHAVIOUR_PRESERVING",
+    "unverified_notes": [],
+    "checklist": {
+      "compilation": "PASS",
+      "differential_testing": "PASS",
+      "memory_safety_analysis": "PASS",
+      "unsafe_code_review": "PASS",
+      "edge_case_testing": "PASS"
+    },
+    "summary": "Rust compiled cleanly and passed 9/9 differential tests against the original C binary (level: FULLY_VERIFIED). Empirical differential verification; not a formal mathematical proof.",
+    "unresolved_differences": [],
+    "memory_safety_notes": [
+      "Zero `unsafe` blocks observed (note: absence of `unsafe` alone does not prove absence of integer overflow, logic errors, or bounds panics)."
+    ],
+    "unsupported_c_features": [],
+    "unsafe_rust_used": false,
+    "manual_review_required": false,
+    "manual_review_reasons": [],
+    "resolved_ub_findings": [],
+    "unresolved_ub_findings": [],
+    "formal_equivalence_claimed": false
+  }
+}

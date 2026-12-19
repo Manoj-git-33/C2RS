@@ -6,6 +6,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from typing import Literal, Optional
 
 class TestCase(BaseModel):
     """Single deterministic test case to run against both C and Rust binaries."""
@@ -43,6 +44,15 @@ class TestCaseResult(BaseModel):
     exit_code_equivalent: bool = False
     behaviourally_equivalent: bool = False
     differences: list[str] = Field(default_factory=list)
+
+    runtime_ub_status: Literal[
+        "NO_UB_DETECTED",
+        "UB_DETECTED",
+        "UNAVAILABLE",
+        "CHECK_FAILED",
+    ] = "UNAVAILABLE"
+
+    runtime_ub_details: list[str] = Field(default_factory=list)
 
 
 class BranchInfo(BaseModel):
@@ -84,3 +94,4 @@ class TestSuiteResult(BaseModel):
     branch_coverage: Optional[BranchCoverageReport] = None
     testing_limitations: list[str] = Field(default_factory=list)
     results: list[TestCaseResult] = Field(default_factory=list)
+    blocked_tests: int = 0

@@ -197,6 +197,20 @@ class UBAnalyzer:
             node: cindex.Cursor, ancestors: tuple[cindex.Cursor, ...] = ()
         ) -> None:
             kind = node.kind
+            # Ignore AST nodes originating from external headers.
+            # Only analyze nodes belonging to the original C source file.
+            location_file = node.location.file
+
+            if location_file is not None:
+                try:
+                    node_file = Path(location_file.name).resolve()
+
+                    if os.path.normcase(str(node_file)) != os.path.normcase(str(resolved)):
+                        return
+
+                except (OSError, RuntimeError):
+                    return
+                
             line = node.location.line if node.location else None
             toks = [t.spelling for t in node.get_tokens()]
 

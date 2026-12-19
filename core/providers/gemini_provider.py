@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import random
 from typing import Optional, Type, TypeVar
 
 from google import genai
@@ -32,20 +33,91 @@ class GeminiProvider(LLMProvider):
         fallback_model: Optional[str] = "gemini-3.5-flash-lite",
         timeout_seconds: int = 60,
         max_retries: int = 3,
+        backup_api_key: Optional[str] = None,
     ) -> None:
+
         if not api_key or api_key == "your_gemini_api_key_here":
             raise LLMProviderError(
-                "GEMINI_API_KEY is not configured. Set it in your .env file or environment."
+                "GEMINI_API_KEY is not configured."
             )
+
         self.model = model
-        self.fallback_model = fallback_model if fallback_model != model else None
+        self.fallback_model = (
+            fallback_model if fallback_model != model else None
+        )
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
-        self._client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(timeout=timeout_seconds * 1000),
+
+        http_options = types.HttpOptions(
+            timeout=timeout_seconds * 1000
         )
 
+        self._clients = [
+            ("primary", genai.Client(
+                api_key=api_key,
+                http_options=http_options,
+            ))
+        ]
+
+        if backup_api_key and backup_api_key != api_key:
+            self._clients.append(
+                ("backup", genai.Client(
+                    api_key=backup_api_key,
+                    http_options=http_options,
+                ))
+            )
+
+        logger.info(
+            "Gemini configured: primary key available=%s, backup key available=%s",
+            True,
+            len(self._clients) > 1,
+        )
+
+    @staticmethod
+    def _get_status_code(exc: Exception) -> Optional[int]:
+        """Extract HTTP status code from Gemini SDK exceptions."""
+        for attr in ("code", "status_code"):
+            value = getattr(exc, attr, None)
+            if value is not None:
+                try:
+                    return int(value)
+                except (TypeError, ValueError):
+                    pass
+
+        return None
+
+    @staticmethod
+    def _get_retry_after(exc: Exception) -> Optional[float]:
+        """Extract Retry-After when exposed by the SDK response."""
+        response = getattr(exc, "response", None)
+        headers = getattr(response, "headers", None)
+
+        if headers:
+            value = headers.get("Retry-After")
+            if value:
+                try:
+                    return max(0.0, float(value))
+                except (TypeError, ValueError):
+                    pass
+
+        return None
+
+    def _retry_delay(
+        self,
+        attempt: int,
+        exc: Exception,
+    ) -> float:
+        """Calculate exponential backoff with jitter."""
+        retry_after = self._get_retry_after(exc)
+
+        if retry_after is not None:
+            return min(retry_after, 60.0)
+
+        base_delay = min(2 ** attempt, 30)
+        jitter = random.uniform(0, 1.5)
+
+        return base_delay + jitter
+            
     def generate(
         self,
         prompt: str,
@@ -53,14 +125,19 @@ class GeminiProvider(LLMProvider):
         system_instruction: Optional[str] = None,
         temperature: float = 0.1,
     ) -> LLMResponse:
-        """Generate content via Gemini with optional Pydantic structured output."""
+
         effective_prompt = prompt
+
         config_kwargs: dict = {"temperature": temperature}
+
         if system_instruction:
             config_kwargs["system_instruction"] = system_instruction
+
         if response_schema is not None:
             config_kwargs["response_mime_type"] = "application/json"
+
             schema_dict = response_schema.model_json_schema()
+
             if self._schema_has_additional_properties(schema_dict):
                 effective_prompt = (
                     f"{prompt}\n\n"
@@ -73,72 +150,148 @@ class GeminiProvider(LLMProvider):
         config = types.GenerateContentConfig(**config_kwargs)
 
         models_to_try = [self.model]
+
         if self.fallback_model:
             models_to_try.append(self.fallback_model)
 
+        retryable_status_codes = {
+            408, 429, 500, 502, 503, 504
+        }
+
         last_exc: Optional[Exception] = None
-        for active_model in models_to_try:
-            for attempt in range(1, self.max_retries + 2):
-                try:
-                    response = self._client.models.generate_content(
-                        model=active_model,
-                        contents=effective_prompt,
-                        config=config,
-                    )
-                    text = response.text or ""
-                    parsed = None
-                    if response_schema is not None:
-                        if getattr(response, "parsed", None) is not None:
-                            parsed = response.parsed
-                        elif text:
-                            # Remove optional Markdown JSON code fences before validation.
-                            json_lines = text.strip().splitlines()
 
-                            if json_lines and json_lines[0].strip().startswith("```"):
-                                json_lines = json_lines[1:]
+        for client_index, (key_name, active_client) in enumerate(self._clients):
 
-                            if json_lines and json_lines[-1].strip() == "```":
-                                json_lines = json_lines[:-1]
+            logger.info("Trying Gemini %s API key", key_name)
 
-                            json_text = "\n".join(json_lines).strip()
+            switch_key = False
 
-                            parsed = response_schema.model_validate_json(json_text)
+            for model_index, active_model in enumerate(models_to_try):
 
-                    usage = self._extract_usage(response)
-                    logger.debug(
-                        "Gemini call succeeded (model=%s, tokens=%d)",
-                        active_model,
-                        usage.total_tokens,
-                    )
-                    return LLMResponse(
-                        text=text,
-                        parsed=parsed,
-                        model=active_model,
-                        usage=usage,
-                    )
-                except ValueError as exc:
-                    raise LLMProviderError(f"Invalid Gemini request/schema: {exc}") from exc
-                except Exception as exc:  # noqa: BLE001
-                    last_exc = exc
+                for attempt in range(1, self.max_retries + 2):
+
+                    try:
+                        response = active_client.models.generate_content(
+                            model=active_model,
+                            contents=effective_prompt,
+                            config=config,
+                        )
+
+                        text = response.text or ""
+                        parsed = None
+
+                        if response_schema is not None:
+
+                            if getattr(response, "parsed", None) is not None:
+                                parsed = response.parsed
+
+                            elif text:
+                                json_lines = text.strip().splitlines()
+
+                                if (
+                                    json_lines
+                                    and json_lines[0].strip().startswith("```")
+                                ):
+                                    json_lines = json_lines[1:]
+
+                                if (
+                                    json_lines
+                                    and json_lines[-1].strip() == "```"
+                                ):
+                                    json_lines = json_lines[:-1]
+
+                                json_text = "\n".join(json_lines).strip()
+
+                                parsed = response_schema.model_validate_json(
+                                    json_text
+                                )
+
+                        usage = self._extract_usage(response)
+
+                        logger.info(
+                            "Gemini success: key=%s, model=%s, attempt=%d",
+                            key_name,
+                            active_model,
+                            attempt,
+                        )
+
+                        return LLMResponse(
+                            text=text,
+                            parsed=parsed,
+                            model=active_model,
+                            usage=usage,
+                        )
+
+                    except ValueError as exc:
+                        raise LLMProviderError(
+                            f"Invalid Gemini response or schema: {exc}"
+                        ) from exc
+
+                    except Exception as exc:
+
+                        last_exc = exc
+                        status_code = self._get_status_code(exc)
+
+                        logger.warning(
+                            "Gemini failure: key=%s, model=%s, "
+                            "attempt=%d/%d, HTTP=%s, error=%s",
+                            key_name,
+                            active_model,
+                            attempt,
+                            self.max_retries + 1,
+                            status_code,
+                            exc,
+                        )
+
+                        # Authentication failure: switch API key.
+                        if status_code in {401, 403}:
+                            logger.warning(
+                                "Gemini %s key authentication failed.",
+                                key_name,
+                            )
+                            switch_key = True
+                            break
+
+                        # Non-retryable error.
+                        if status_code not in retryable_status_codes:
+                            raise LLMProviderError(
+                                f"Non-retryable Gemini error "
+                                f"(HTTP {status_code}): {exc}"
+                            ) from exc
+
+                        # Retry temporary errors.
+                        if attempt <= self.max_retries:
+
+                            delay = self._retry_delay(attempt, exc)
+
+                            logger.warning(
+                                "Retrying %s model %s in %.2f seconds",
+                                key_name,
+                                active_model,
+                                delay,
+                            )
+
+                            time.sleep(delay)
+
+                if switch_key:
+                    break
+
+                if model_index < len(models_to_try) - 1:
                     logger.warning(
-                        "Gemini API call failed on %s attempt %d/%d: %s",
-                        active_model,
-                        attempt,
-                        self.max_retries + 1,
-                        exc,
+                        "Switching to fallback model: %s",
+                        models_to_try[model_index + 1],
                     )
-                    if attempt <= self.max_retries:
-                        delay = min(2 ** attempt, 20)
-                        time.sleep(delay)
-            if active_model != models_to_try[-1]:
+
+            # Move to backup key after primary key failure/exhaustion.
+            if client_index < len(self._clients) - 1:
                 logger.warning(
-                    "Primary model %s exhausted retries; falling back to %s",
-                    active_model,
-                    models_to_try[-1],
+                    "Switching from Gemini %s key to backup key.",
+                    key_name,
                 )
 
         raise LLMProviderError(
-            f"Gemini API call failed after retries on {models_to_try}: {last_exc}"
+            f"Gemini API failed with all configured keys and models. "
+            f"Last error: {last_exc}"
         ) from last_exc
 
     @classmethod

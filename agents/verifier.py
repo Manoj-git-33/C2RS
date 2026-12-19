@@ -82,10 +82,11 @@ class VerifierAgent:
             else:
                 resolved_ub.append(f"{label}: {ub_dec.behavioural_difference_note}")
 
-        if resolved_ub:
+        if resolved_ub and not analysis.ub_report.has_critical_ub:
             memory_notes.append(
-                "Safety improvement: C undefined behaviour replaced with safe Rust checks; "
-                "invalid C execution paths intentionally differ and are not claimed equivalent."
+                "Safety improvement: detected undefined behaviour was addressed "
+                "using the planned Rust safety strategy. Behavioural differences "
+                "are documented and are not automatically claimed equivalent."
             )
 
         if not compilation.compiled:
@@ -111,6 +112,51 @@ class VerifierAgent:
                 formal_equivalence_claimed=False,
             )
 
+        # Critical source-level UB prevents behavioural equivalence claims.
+        if analysis.ub_report.has_critical_ub:
+            ub_categories = ", ".join(
+                analysis.ub_report.categories_flagged
+            ) or "unknown"
+
+            checklist = VerificationChecklist(
+                compilation="PASS",
+                differential_testing=(
+                    "BLOCKED_UB"
+                    if test_suite.c_compiled and test_suite.total_tests > 0
+                    else "NOT_RUN"
+                ),
+                memory_safety_analysis="WARN",
+                unsafe_code_review=unsafe_status,
+                edge_case_testing="PARTIAL",
+            )
+
+            return VerificationResult(
+                status=VerificationStatus.NEEDS_MANUAL_REVIEW,
+                verification_level=VerificationLevel.COMPILED,
+                checklist=checklist,
+                summary=(
+                    "Critical undefined behaviour was detected in the original C source. "
+                    "Compilation and observed test results do not establish "
+                    "behavioural equivalence. Resolve the source-level UB before "
+                    "claiming a verified migration."
+                ),
+                memory_safety_notes=memory_notes + [
+                    "Critical source-level undefined behaviour prevents a "
+                    "reliable behavioural equivalence claim."
+                ],
+                unsupported_c_features=analysis.unsupported_constructs,
+                unsafe_rust_used=unsafe_used,
+                manual_review_required=True,
+                manual_review_reasons=manual_reasons + [
+                    f"Migration blocked from verification due to critical C UB: {ub_categories}."
+                ],
+                resolved_ub_findings=[],
+                unresolved_ub_findings=unresolved_ub + [
+                    f"Critical source-level UB: {ub_categories}"
+                ],
+                formal_equivalence_claimed=False,
+            )
+        
         if not test_suite.c_compiled or test_suite.total_tests == 0:
             reasons = manual_reasons + list(test_suite.testing_limitations)
             checklist = VerificationChecklist(

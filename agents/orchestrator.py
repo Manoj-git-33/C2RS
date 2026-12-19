@@ -242,6 +242,7 @@ class OrchestratorAgent:
                 and test_suite.c_compiled
                 and test_suite.failed_tests > 0
                 and self.settings.max_compile_retries > 0
+                and not analysis.ub_report.has_critical_ub
             ):
                 record.repair_history.append(
                     RepairHistoryEntry(
@@ -299,7 +300,11 @@ class OrchestratorAgent:
                             summary="Behavioural repair failed to recompile",
                         )
                     )
-            elif test_suite.c_compiled and test_suite.total_tests > 0:
+            elif (
+                test_suite.c_compiled
+                and test_suite.total_tests > 0
+                and not analysis.ub_report.has_critical_ub
+            ):
                 record.repair_history.append(
                     RepairHistoryEntry(
                         stage="behaviour",
