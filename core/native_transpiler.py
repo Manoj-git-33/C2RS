@@ -10,7 +10,7 @@ from typing import Optional
 
 from clang import cindex
 
-from core.c2rust_transpiler import C2RustResult
+from core.c2rust_transpiler import C2RustResult, C2RustTranspiler
 
 logger = logging.getLogger(__name__)
 
@@ -71,17 +71,29 @@ class NativeClangTranspiler:
         if not resolved.exists():
             return C2RustResult(
                 success=False,
+                engine_used="native-libclang",
+                failure_stage="input_preparation",
                 error_message=f"C source file not found: {resolved}",
             )
 
         try:
             source_text = resolved.read_text(encoding="utf-8", errors="replace")
+            effective_args = list(self.clang_args)
+            inc_flag = f"-I{resolved.parent}"
+            if inc_flag not in effective_args:
+                effective_args.append(inc_flag)
             index = cindex.Index.create()
             tu = index.parse(
                 str(resolved),
-                args=self.clang_args,
+                args=effective_args,
                 options=cindex.TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD,
             )
+
+            diag_warnings = [
+                d.spelling for d in tu.diagnostics
+                if d.severity >= cindex.Diagnostic.Error and "file not found" not in d.spelling.lower()
+            ]
+            expected_fns: list[str] = []
 
             lines: list[str] = [
                 "// Native libclang AST-to-Rust baseline (deterministic structural translation)",
@@ -113,28 +125,46 @@ class NativeClangTranspiler:
                 if kind == cindex.CursorKind.STRUCT_DECL and node.is_definition() and node.spelling:
                     lines.extend(self._emit_struct(node))
                     lines.append("")
+                elif kind == cindex.CursorKind.UNION_DECL and node.is_definition() and node.spelling:
+                    lines.extend(self._emit_union(node))
+                    lines.append("")
                 elif kind == cindex.CursorKind.ENUM_DECL and node.is_definition() and node.spelling:
                     lines.extend(self._emit_enum(node))
                     lines.append("")
+                elif kind == cindex.CursorKind.TYPEDEF_DECL and node.spelling:
+                    td_line = self._emit_typedef(node)
+                    if td_line:
+                        lines.append(td_line)
                 elif kind == cindex.CursorKind.VAR_DECL:
                     lines.append(self._emit_global_var(node))
                 elif kind == cindex.CursorKind.FUNCTION_DECL and node.is_definition():
+                    if node.spelling:
+                        expected_fns.append(node.spelling)
                     lines.extend(self._emit_function(node))
                     lines.append("")
 
             rust_code = "\n".join(lines).rstrip() + "\n"
             elapsed = round(time.perf_counter() - t0, 4)
-            unsafe_count = len(re.findall(r"\bunsafe\b", rust_code))
+            val = C2RustTranspiler.validate_rust_baseline(rust_code, expected_functions=expected_fns)
             logger.info(
                 "Native libclang baseline transpilation succeeded in %.4fs (%d unsafe occurrences)",
                 elapsed,
-                unsafe_count,
+                val["unsafe_count"],
             )
             return C2RustResult(
-                success=True,
+                success=val["valid"],
                 rust_code=rust_code,
-                unsafe_count=unsafe_count,
+                unsafe_count=val["unsafe_count"],
                 elapsed_seconds=elapsed,
+                engine_used="native-libclang",
+                failure_stage=None if val["valid"] else "output_validation",
+                clang_version=None,
+                compilation_config={"clang_args": effective_args},
+                warnings=diag_warnings,
+                preserved_functions=val["preserved_functions"],
+                preserved_structs=val["preserved_structs"],
+                preserved_enums=val["preserved_enums"],
+                unresolved_symbols=val["missing_functions"],
             )
         except Exception as exc:  # noqa: BLE001
             elapsed = round(time.perf_counter() - t0, 4)
@@ -142,6 +172,8 @@ class NativeClangTranspiler:
             return C2RustResult(
                 success=False,
                 elapsed_seconds=elapsed,
+                engine_used="native-libclang",
+                failure_stage="transpilation",
                 error_message=f"Native transpiler error: {exc}",
             )
 
@@ -182,7 +214,7 @@ class NativeClangTranspiler:
         return cleaned or "i32"
 
     def _emit_struct(self, node: cindex.Cursor) -> list[str]:
-        out = [f"#[derive(Debug, Clone)]", f"pub struct {self._safe_ident(node.spelling)} {{"]
+        out = ["#[repr(C)]", "#[derive(Debug, Clone)]", f"pub struct {self._safe_ident(node.spelling)} {{"]
         for child in node.get_children():
             if child.kind == cindex.CursorKind.FIELD_DECL:
                 fname = self._safe_ident(child.spelling)
@@ -191,8 +223,29 @@ class NativeClangTranspiler:
         out.append("}")
         return out
 
+    def _emit_union(self, node: cindex.Cursor) -> list[str]:
+        out = ["#[repr(C)]", "#[derive(Copy, Clone)]", f"pub union {self._safe_ident(node.spelling)} {{"]
+        for child in node.get_children():
+            if child.kind == cindex.CursorKind.FIELD_DECL:
+                fname = self._safe_ident(child.spelling)
+                ftype = self._map_type(child.type)
+                out.append(f"    pub {fname}: {ftype},")
+        out.append("}")
+        return out
+
+    def _emit_typedef(self, node: cindex.Cursor) -> Optional[str]:
+        alias = self._safe_ident(node.spelling)
+        canon = node.underlying_typedef_type.get_canonical()
+        if canon.kind in (cindex.TypeKind.RECORD, cindex.TypeKind.ENUM, cindex.TypeKind.FUNCTIONPROTO, cindex.TypeKind.FUNCTIONNOPROTO):
+            return None
+        mapped = self._map_type(canon)
+        if mapped == alias:
+            return None
+        return f"pub type {alias} = {mapped};"
+
     def _emit_enum(self, node: cindex.Cursor) -> list[str]:
         out = [
+            "#[repr(C)]",
             "#[derive(Debug, Clone, Copy, PartialEq, Eq)]",
             f"pub enum {self._safe_ident(node.spelling)} {{",
         ]

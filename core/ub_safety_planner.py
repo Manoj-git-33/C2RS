@@ -61,7 +61,32 @@ UB_STRATEGY_MAP: dict[str, tuple[str, str, str]] = {
         r"try_into\(| as ",
         "Lossy C conversions are made explicit in Rust.",
     ),
+    "evaluation_order": (
+        "Split unsequenced side effects or multi-call subexpressions into separate let-bindings.",
+        "let ",
+        "C evaluation order is unspecified/unsequenced; Rust evaluates left-to-right deterministically.",
+    ),
+    "concurrency": (
+        "Replace shared non-atomic globals with `std::sync::atomic::Atomic*` or `Arc<Mutex<T>>`.",
+        "Atomic|Mutex|Arc",
+        "C data races are UB; Rust enforces thread-safety via Send/Sync and synchronization primitives.",
+    ),
 }
+
+
+def _select_action_policy(finding: UBFinding) -> str:
+    cls = getattr(finding, "classification", "POTENTIAL_UB")
+    if cls == "SAFE":
+        return "preserve_defined"
+    if cls in ("IMPLEMENTATION_DEFINED", "UNSPECIFIED_BEHAVIOUR"):
+        return "compatibility_wrapper" if finding.category == "type_conversion" else "preserve_defined"
+    if finding.category in ("evaluation_order", "concurrency"):
+        return "manual_intervention"
+    if finding.category in ("integer_overflow", "division", "array_access", "null_pointers", "shift_operations"):
+        return "add_runtime_check"
+    if cls == "UNKNOWN":
+        return "manual_intervention"
+    return "add_runtime_check"
 
 
 def build_ub_safety_plan(ub_report: UBAnalysisReport) -> tuple[str, list[UBSafetyDecision]]:
@@ -71,24 +96,32 @@ def build_ub_safety_plan(ub_report: UBAnalysisReport) -> tuple[str, list[UBSafet
 
     decisions: list[UBSafetyDecision] = []
     seen_keys: set[tuple[str, int | None]] = set()
+    has_non_safe = False
     for finding in ub_report.findings:
         key = (finding.category, finding.line)
         if key in seen_keys:
             continue
         seen_keys.add(key)
+        cls = getattr(finding, "classification", "POTENTIAL_UB")
+        if cls != "SAFE":
+            has_non_safe = True
         strategy, hint, note = UB_STRATEGY_MAP.get(
             finding.category,
             ("Apply safe Rust checks.", "", "Safe Rust prevents C undefined behaviour."),
         )
+        action_policy = _select_action_policy(finding)
         repair_type = (
             "behaviour_changing"
-            if finding.category in {"integer_overflow", "division", "array_access", "null_pointers", "shift_operations"}
+            if cls != "SAFE"
+            and finding.category in {"integer_overflow", "division", "array_access", "null_pointers", "shift_operations"}
             else "behaviour_preserving"
         )
         decisions.append(
             UBSafetyDecision(
                 ub_category=finding.category,
                 severity=finding.severity,
+                ub_classification=cls,  # type: ignore[arg-type]
+                action_policy=action_policy,  # type: ignore[arg-type]
                 repair_type=repair_type,  # type: ignore[arg-type]
                 line=finding.line,
                 rust_strategy=strategy,
@@ -97,5 +130,5 @@ def build_ub_safety_plan(ub_report: UBAnalysisReport) -> tuple[str, list[UBSafet
             )
         )
 
-    risk_level = "high" if ub_report.has_critical_ub else "medium"
+    risk_level = "high" if ub_report.has_critical_ub else ("medium" if has_non_safe else "low")
     return risk_level, decisions

@@ -28,6 +28,11 @@ class ProjectDependencyGraph(BaseModel):
     circular_dependencies: list[list[str]] = Field(default_factory=list)
     module_order: list[str] = Field(default_factory=list)
     cargo_dependencies: list[str] = Field(default_factory=list)
+    external_libraries: list[str] = Field(default_factory=list)
+    compiler_flags: list[str] = Field(default_factory=list)
+    defines: list[str] = Field(default_factory=list)
+    build_files: list[str] = Field(default_factory=list)
+    unsupported_dependencies: list[str] = Field(default_factory=list)
 
 
 class ProjectDependencyAnalyzer:
@@ -38,6 +43,7 @@ class ProjectDependencyAnalyzer:
         c_files: list[Path],
         h_files: list[Path],
         analyses: list[CAnalysisReport],
+        build_config: Optional[dict] = None,
     ) -> ProjectDependencyGraph:
         local_includes: dict[str, list[str]] = {}
         system_includes: dict[str, list[str]] = {}
@@ -149,6 +155,17 @@ class ProjectDependencyAnalyzer:
             [c.name for c in c_files], module_edges
         )
 
+        bcfg = build_config or {}
+        local_h_names = {h.name for h in h_files}
+        ext_libs: set[str] = set(bcfg.get("external_libs", []))
+        for report in analyses:
+            for lib in report.external_libraries:
+                if Path(lib).name not in local_h_names:
+                    ext_libs.add(lib)
+        unsupported_deps = sorted(
+            lib for lib in ext_libs if lib not in {"m", "math.h"}
+        )
+
         return ProjectDependencyGraph(
             c_files=[c.name for c in c_files],
             h_files=[h.name for h in h_files],
@@ -164,6 +181,11 @@ class ProjectDependencyAnalyzer:
             circular_dependencies=cycles,
             module_order=module_order,
             cargo_dependencies=[],
+            external_libraries=sorted(ext_libs),
+            compiler_flags=list(bcfg.get("compiler_flags", [])),
+            defines=list(bcfg.get("defines", [])),
+            build_files=list(bcfg.get("build_files", [])),
+            unsupported_dependencies=unsupported_deps,
         )
 
     @staticmethod

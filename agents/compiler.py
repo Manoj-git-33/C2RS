@@ -181,7 +181,11 @@ class CompilerAgent:
             p_line = spans[0].get("line_start") if spans and isinstance(spans[0], dict) else None
             p_col = spans[0].get("column_start") if spans and isinstance(spans[0], dict) else None
             if level == "error":
+                children = msg_obj.get("children") or []
                 err_type, exp_t, found_t, cause, fix = self._analyze_error_details(message, code, spans)
+                suggestion = self._extract_compiler_suggestion(spans, children)
+                origin = self._determine_origin(err_type, message, p_file)
+                is_primary = self._is_primary_error(message)
                 errors.append(
                     CompilerError(
                         type=err_type,
@@ -194,6 +198,9 @@ class CompilerAgent:
                         found_type=found_t,
                         root_cause=cause,
                         suggested_fix=fix,
+                        is_primary=is_primary,  # type: ignore[arg-type]
+                        origin=origin,  # type: ignore[arg-type]
+                        compiler_suggestion=suggestion,
                     )
                 )
             elif level == "warning" and message:
@@ -306,7 +313,11 @@ class CompilerAgent:
                 primary_col = spans[0].get("column_start")
 
             if level == "error":
+                children = payload.get("children") or []
                 err_type, exp_t, found_t, cause, fix = self._analyze_error_details(message, code, spans)
+                suggestion = self._extract_compiler_suggestion(spans, children)
+                origin = self._determine_origin(err_type, message, primary_file)
+                is_primary = self._is_primary_error(message)
                 errors.append(
                     CompilerError(
                         type=err_type,
@@ -319,6 +330,9 @@ class CompilerAgent:
                         found_type=found_t,
                         root_cause=cause,
                         suggested_fix=fix,
+                        is_primary=is_primary,  # type: ignore[arg-type]
+                        origin=origin,  # type: ignore[arg-type]
+                        compiler_suggestion=suggestion,
                     )
                 )
             elif level == "warning" and message:
@@ -369,15 +383,73 @@ class CompilerAgent:
                 "Rust syntax or delimiter mismatch.",
                 "Fix syntax tokens, semicolons, or braces near the reported line/column.",
             ),
+            "trait_error": (
+                "Required trait bound or method is not implemented for the target type.",
+                "Implement or derive the required trait, or convert to a type that satisfies the bound.",
+            ),
+            "unsafe_error": (
+                "Operation requires an `unsafe` block or safe abstraction.",
+                "Prefer safe Rust references/slices over raw pointers; only use `unsafe` with a `// SAFETY:` invariant when required by C semantics.",
+            ),
+            "ffi_abi_error": (
+                "FFI/ABI attribute or extern calling-convention mismatch.",
+                "Ensure `#[repr(C)]` and `extern \"C\"` are applied only to valid C-ABI structs/unions/enums/functions.",
+            ),
+            "platform_error": (
+                "Platform-specific API or target_os configuration mismatch.",
+                "Replace OS-specific calls with portable `std` abstractions or guard with `#[cfg(target_os = ...)]`.",
+            ),
+            "cargo_config_error": (
+                "Cargo.toml manifest or build configuration error.",
+                "Fix Cargo.toml package/edition/dependency configuration rather than editing generated Rust logic.",
+            ),
         }
         cause, fix = cause_map.get(err_type, (message, "Review compiler diagnostic and align types/lifetimes."))
         return err_type, expected_type, found_type, cause, fix
+
+    @staticmethod
+    def _extract_compiler_suggestion(spans: list, children: list) -> Optional[str]:
+        parts: list[str] = []
+        for sp in spans:
+            if isinstance(sp, dict) and sp.get("suggested_replacement"):
+                parts.append(f"replace with `{sp['suggested_replacement']}`")
+        for ch in children:
+            if isinstance(ch, dict) and ch.get("level") in ("help", "note") and ch.get("message"):
+                parts.append(str(ch["message"]))
+        return "; ".join(parts) if parts else None
+
+    @staticmethod
+    def _determine_origin(err_type: str, message: str, file_name: Optional[str]) -> str:
+        if err_type == "toolchain_error":
+            return "toolchain"
+        if err_type == "cargo_config_error" or (file_name and file_name.endswith("Cargo.toml")):
+            return "configuration"
+        if err_type == "missing_dependency" and ("crate" in message.lower() or "package" in message.lower()):
+            return "dependency"
+        return "generated_code"
+
+    @staticmethod
+    def _is_primary_error(message: str) -> bool:
+        msg = message.lower()
+        if msg.startswith("aborting due to "):
+            return False
+        return True
 
     @staticmethod
     def _classify_error(message: str, code: Optional[str]) -> str:
         msg = message.lower()
         if "linker" in msg and "not found" in msg:
             return "toolchain_error"
+        if "failed to parse manifest" in msg or "no matching package named" in msg or "cargo.toml" in msg:
+            return "cargo_config_error"
+        if "is unsafe and requires unsafe" in msg or "dereference of raw pointer is unsafe" in msg or code == "E0133":
+            return "unsafe_error"
+        if "repr(" in msg or "extern" in msg and "abi" in msg or code in {"E0451", "E0517"}:
+            return "ffi_abi_error"
+        if "target_os" in msg or ("could not find" in msg and ("windows" in msg or "unix" in msg)):
+            return "platform_error"
+        if "the trait bound" in msg or "is not implemented for" in msg or "no method named" in msg or code in {"E0277", "E0599"}:
+            return "trait_error"
         if (
             "lifetime" in msg
             or "does not live long enough" in msg
@@ -385,7 +457,7 @@ class CompilerAgent:
             or code in {"E0106", "E0515", "E0597", "E0716"}
         ):
             return "lifetime_error"
-        if "mismatched types" in msg or "expected" in msg and "found" in msg or code == "E0308":
+        if "mismatched types" in msg or ("expected" in msg and "found" in msg) or code == "E0308":
             return "type_error"
         if "borrow" in msg or "borrowed" in msg or code in {"E0499", "E0502", "E0505", "E0506"}:
             return "borrowing_error"

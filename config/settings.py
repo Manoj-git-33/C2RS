@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # LLM settings
     llm_provider: str = Field(default="gemini")
     gemini_api_key: Optional[str] = Field(default=None)
+    gemini_backup_api_key: Optional[str] = Field(default=None)
     gemini_model: str = Field(default="gemini-2.5-flash")
     gemini_fallback_model: Optional[str] = Field(default="gemini-3.5-flash-lite")
     llm_timeout_seconds: int = Field(default=60, ge=5, le=600)

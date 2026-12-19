@@ -234,6 +234,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run the full 9-category end-to-end C2RS regression benchmark suite.",
     )
+    parser.add_argument(
+        "--mode",
+        choices=["verified", "gemini-only"],
+        default="verified",
+        help="Migration mode: 'verified' (default, full C2RS pipeline) or 'gemini-only' (experimental, AI-reviewed only).",
+    )
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="Run both Gemini-only and independently verified C2RS on --file and generate a comparison benchmark.",
+    )
     return parser
 
 
@@ -323,6 +334,40 @@ def main() -> int:
 
     print_banner()
 
+    if args.file is not None and (args.compare or args.mode == "gemini-only"):
+        target = args.file.resolve()
+        if not target.exists() or target.suffix.lower() != ".c":
+            print(f"Invalid C source file: {target}", file=sys.stderr)
+            return 1
+        print(f"Detected: {target.name}\n")
+        try:
+            if args.compare:
+                from core.comparison_benchmark import ComparisonBenchmark
+
+                benchmark, json_path, md_path = ComparisonBenchmark(
+                    settings, progress_callback=print_progress
+                ).run(target)
+                print("\nC2RS DUAL-MODE COMPARISON")
+                print(f"Gemini-only generated: {benchmark['gemini_only']['success']}")
+                print(f"Verified pipeline completed: {benchmark['verified_c2rs']['success']}")
+                print(f"Differential tests: {benchmark['verified_c2rs']['tests_passed']}/{benchmark['verified_c2rs']['tests_total']}")
+                print(f"JSON benchmark: {json_path}")
+                print(f"Markdown benchmark: {md_path}")
+                return 0 if benchmark["verified_c2rs"]["success"] else 1
+
+            from agents.gemini_only import GeminiOnlyRunner
+
+            result = GeminiOnlyRunner(settings, progress_callback=print_progress).run(target)
+            print(f"\nGemini-only result: {'GENERATED + AI-REVIEWED (EXPERIMENTAL)' if result.success else 'FAILED'}")
+            print(f"Rust output: {result.rust_path or 'N/A'}")
+            print(f"AI report: {result.report_md}")
+            if result.error:
+                print(f"Error: {result.error}")
+            return 0 if result.success else 1
+        except LLMProviderError as exc:
+            print(f"Configuration error: {exc}", file=sys.stderr)
+            return 1
+
     # Stage 0: Environment Preflight Check
     print("[0/7] Checking C2RS environment...")
 
@@ -336,18 +381,6 @@ def main() -> int:
         return 2
 
     print("[0/7] Environment check passed. Starting migration...\n")
-
-    try:
-        orchestrator = OrchestratorAgent(
-            settings=settings,
-            progress_callback=print_progress,
-        )
-    except LLMProviderError as exc:
-        print(f"Configuration error: {exc}", file=sys.stderr)
-        return 1
-
-    # Keep the remaining existing main() code unchanged.
-
 
     try:
         orchestrator = OrchestratorAgent(

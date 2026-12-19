@@ -121,13 +121,118 @@ class ProjectMigrator:
         if self.progress_callback:
             self.progress_callback(step, total, message)
 
-    @staticmethod
-    def discover_project_files(project_dir: Path) -> tuple[list[Path], list[Path]]:
-        """Discover all .c and .h files inside project_dir recursively."""
+    _EXCLUDED_DIRS = {
+        "build", "target", "CMakeFiles", ".git", "node_modules",
+        "__pycache__", "output", "workspace", "dist",
+    }
+
+    @classmethod
+    def discover_project_files(cls, project_dir: Path) -> tuple[list[Path], list[Path]]:
+        """Discover all .c and .h files inside project_dir recursively, excluding build artifacts."""
         resolved = project_dir.resolve()
-        c_files = sorted(resolved.rglob("*.c"))
-        h_files = sorted(resolved.rglob("*.h"))
+        c_files = sorted(
+            p for p in resolved.rglob("*.c")
+            if not any(part in cls._EXCLUDED_DIRS for part in p.relative_to(resolved).parts[:-1])
+        )
+        h_files = sorted(
+            p for p in resolved.rglob("*.h")
+            if not any(part in cls._EXCLUDED_DIRS for part in p.relative_to(resolved).parts[:-1])
+        )
         return c_files, h_files
+
+    @staticmethod
+    def discover_build_config(project_dir: Path) -> dict[str, list[str]]:
+        """Extract include dirs, defines, compiler flags, and external libs from build files."""
+        resolved = project_dir.resolve()
+        build_files: list[str] = []
+        include_dirs: list[str] = []
+        defines: list[str] = []
+        external_libs: list[str] = []
+        compiler_flags: list[str] = []
+
+        for name in ("Makefile", "makefile", "CMakeLists.txt"):
+            bf = resolved / name
+            if not bf.exists():
+                continue
+            build_files.append(name)
+            text = bf.read_text(encoding="utf-8", errors="replace")
+            for inc in re.findall(r"-I\s*([^\s\"']+)", text):
+                inc_path = str((resolved / inc).resolve())
+                if inc_path not in include_dirs:
+                    include_dirs.append(inc_path)
+            for d in re.findall(r"-D\s*([A-Za-z_][A-Za-z0-9_=]*)", text):
+                if d not in defines:
+                    defines.append(d)
+            for lib in re.findall(r"-l\s*([A-Za-z0-9_+-]+)", text):
+                if lib not in external_libs:
+                    external_libs.append(lib)
+            for std in re.findall(r"-std=([A-Za-z0-9+]+)", text):
+                flag = f"-std={std}"
+                if flag not in compiler_flags:
+                    compiler_flags.append(flag)
+
+        cc = resolved / "compile_commands.json"
+        if cc.exists():
+            build_files.append("compile_commands.json")
+            try:
+                entries = json.loads(cc.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(entries, list):
+                    for entry in entries:
+                        args = entry.get("arguments") or []
+                        for a in args:
+                            if isinstance(a, str) and a.startswith("-std=") and a not in compiler_flags:
+                                compiler_flags.append(a)
+                            elif isinstance(a, str) and a.startswith("-D") and a[2:] and a[2:] not in defines:
+                                defines.append(a[2:])
+            except Exception:  # noqa: BLE001
+                pass
+
+        return {
+            "build_files": build_files,
+            "include_dirs": include_dirs,
+            "defines": defines,
+            "external_libs": external_libs,
+            "compiler_flags": compiler_flags,
+        }
+
+    @staticmethod
+    def _aggregate_project_analysis(
+        project_dir: Path, analyses: list[CAnalysisReport]
+    ) -> CAnalysisReport:
+        """Merge per-file CAnalysisReports into a unified project-wide report for verification."""
+        if len(analyses) == 1:
+            return analyses[0]
+        base = analyses[0].model_copy(deep=True)
+        base.file = project_dir.name
+        base.file_path = str(project_dir)
+        base.functions = list(dict.fromkeys(fn for a in analyses for fn in a.functions))
+        base.structs = sorted({s for a in analyses for s in a.structs})
+        base.enums = sorted({e for a in analyses for e in a.enums})
+        base.constructs = sorted({c for a in analyses for c in a.constructs})
+        base.unsupported_constructs = sorted({u for a in analyses for u in a.unsupported_constructs})
+        base.pointers = any(a.pointers for a in analyses)
+        base.dynamic_memory = any(a.dynamic_memory for a in analyses)
+        base.has_nondeterminism = any(a.has_nondeterminism for a in analyses)
+        base.parse_success = all(a.parse_success for a in analyses)
+        base.memory_profile.allocation_count = sum(a.memory_profile.allocation_count for a in analyses)
+        base.memory_profile.deallocation_count = sum(a.memory_profile.deallocation_count for a in analyses)
+        base.memory_profile.pointer_arithmetic_detected = any(
+            a.memory_profile.pointer_arithmetic_detected for a in analyses
+        )
+        base.memory_profile.max_pointer_depth = max(
+            (a.memory_profile.max_pointer_depth for a in analyses), default=0
+        )
+        base.type_profile.volatile_qualifiers = list(
+            dict.fromkeys(v for a in analyses for v in a.type_profile.volatile_qualifiers)
+        )
+        base.type_profile.atomic_qualifiers = list(
+            dict.fromkeys(at for a in analyses for at in a.type_profile.atomic_qualifiers)
+        )
+        all_findings = [f for a in analyses for f in a.ub_report.findings]
+        base.ub_report.findings = all_findings
+        base.ub_report.categories_flagged = sorted({f.category for f in all_findings})
+        base.ub_report.has_critical_ub = any(a.ub_report.has_critical_ub for a in analyses)
+        return base
 
     @staticmethod
     def sanitize_crate_name(name: str) -> str:
@@ -148,8 +253,15 @@ class ProjectMigrator:
         src_dir = cargo_dir / "src"
         src_dir.mkdir(parents=True, exist_ok=True)
 
+        build_cfg = self.discover_build_config(resolved_dir)
         include_dirs = [resolved_dir] + sorted({h.parent for h in h_files if h.parent != resolved_dir})
-        clang_args = ["-std=c11", *(f"-I{inc}" for inc in include_dirs)]
+        for inc_str in build_cfg["include_dirs"]:
+            inc_p = Path(inc_str)
+            if inc_p.exists() and inc_p not in include_dirs:
+                include_dirs.append(inc_p)
+        std_flags = [f for f in build_cfg["compiler_flags"] if f.startswith("-std=")] or ["-std=c11"]
+        def_flags = [f"-D{d}" for d in build_cfg["defines"]]
+        clang_args = [*std_flags, *def_flags, *(f"-I{inc}" for inc in include_dirs)]
         parser = ClangParser(clang_args=clang_args)
         analyzer = AnalyzerAgent(llm_client=None, clang_parser=parser)
         native_transpiler = NativeClangTranspiler(clang_args=clang_args)
@@ -179,7 +291,7 @@ class ProjectMigrator:
                     baselines[c_file.name] = base_res.rust_code
 
             dep_graph = ProjectDependencyAnalyzer().analyze(
-                c_files=c_files, h_files=h_files, analyses=analyses
+                c_files=c_files, h_files=h_files, analyses=analyses, build_config=build_cfg
             )
             summary.dependency_graph = dep_graph
             summary.total_functions_analyzed = sum(len(a.functions) for a in analyses)
@@ -214,6 +326,7 @@ class ProjectMigrator:
             self._emit(3, 5, "Building Cargo project...")
             max_attempts = 1 + self.settings.max_compile_retries
             compilation: Optional[CompilationResult] = None
+            prev_err_sig: Optional[str] = None
             for attempt in range(1, max_attempts + 1):
                 compilation = self.compiler.compile_cargo(
                     cargo_project_dir=cargo_dir,
@@ -223,8 +336,12 @@ class ProjectMigrator:
                 )
                 if compilation.compiled:
                     break
-                if all(e.type in ("toolchain_error", "io_error") for e in compilation.errors):
+                if all(e.type in ("toolchain_error", "io_error", "cargo_config_error") for e in compilation.errors):
                     break
+                err_sig = "; ".join(e.message for e in compilation.errors[:2])
+                if prev_err_sig is not None and err_sig == prev_err_sig:
+                    break
+                prev_err_sig = err_sig
                 if attempt < max_attempts:
                     generated_proj = self._fix_cargo_errors(
                         cargo_dir=cargo_dir,
@@ -362,16 +479,19 @@ class ProjectMigrator:
                         summary.cargo_test_passed = ct_out.exit_code == 0
 
             assert compilation is not None
+            project_analysis = self._aggregate_project_analysis(resolved_dir, analyses)
             verification = self.verifier.verify(
-                analysis=entry_analysis,
+                analysis=project_analysis,
                 plan=MigrationPlan(migration_strategy="Multi-file Cargo crate"),
                 generated=GeneratedRustCode(rust_code=combined_rust, unsafe_used=generated_proj.unsafe_used),
                 compilation=compilation,
                 test_suite=test_suite,
             )
             summary.verification = verification
-            if verification.status == VerificationStatus.VERIFIED:
+            if verification.status == VerificationStatus.VERIFIED and verification.final_verdict == "VERIFIED":
                 summary.project_status = "VERIFIED"
+            elif verification.final_verdict == "BLOCKED":
+                summary.project_status = "BLOCKED"
             elif compilation.compiled and test_suite.passed_tests > 0 and test_suite.failed_tests == 0:
                 summary.project_status = "TESTING_PASSED"
             elif compilation.compiled:

@@ -105,7 +105,8 @@ class TesterAgent:
     ) -> tuple[Optional[Path], Optional[str], Optional[float]]:
         """Compile the original C program using GCC inside workdir and return (binary, error, seconds)."""
         local_c = workdir / c_source_path.name
-        shutil.copy2(c_source_path, local_c)
+        if c_source_path.resolve() != local_c.resolve():
+            shutil.copy2(c_source_path, local_c)
 
         ext = ".exe" if os.name == "nt" else ""
         c_binary = workdir / f"{c_source_path.stem}_c{ext}"
@@ -247,16 +248,30 @@ class TesterAgent:
                         for c in cases:
                             if c.float_tolerance is None:
                                 c.float_tolerance = 1e-5
-                    return cases
+                    return self._deduplicate_test_cases(cases)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("LLM test case generation failed, using fallback fixtures: %s", exc)
 
-        return self._default_test_cases(
-            analysis,
-            unchecked_scanf=unchecked_scanf,
-            uses_stdin=uses_stdin,
-            uses_argv=uses_argv,
+        return self._deduplicate_test_cases(
+            self._default_test_cases(
+                analysis,
+                unchecked_scanf=unchecked_scanf,
+                uses_stdin=uses_stdin,
+                uses_argv=uses_argv,
+            )
         )
+
+    @staticmethod
+    def _deduplicate_test_cases(cases: list[TestCase]) -> list[TestCase]:
+        """Remove redundant test cases with identical (stdin_data, args)."""
+        seen: set[tuple[str, tuple[str, ...]]] = set()
+        unique: list[TestCase] = []
+        for tc in cases:
+            key = (tc.stdin_data, tuple(tc.args))
+            if key not in seen:
+                seen.add(key)
+                unique.append(tc)
+        return unique
 
     def run_differential_tests(
         self,
@@ -351,6 +366,17 @@ class TesterAgent:
         )
 
         categories = sorted({r.test_case.category for r in results if r.test_case.category})
+        inconclusive_reasons: list[str] = []
+        if analysis.has_nondeterminism:
+            inconclusive_reasons.append("Program uses nondeterministic functions.")
+        if branch_cov and branch_cov.total_branches > 0 and branch_cov.coverage_percent < 100.0:
+            inconclusive_reasons.append(
+                f"Partial branch coverage ({branch_cov.coverage_percent}%: "
+                f"{branch_cov.executed_branches}/{branch_cov.total_branches} branches)."
+            )
+        if any(not r.is_conclusive for r in results):
+            inconclusive_reasons.append("One or more tests exercised C UB or unverifiable paths.")
+
         return TestSuiteResult(
             c_compiled=True,
             c_compile_time_seconds=c_compile_time,
@@ -363,6 +389,8 @@ class TesterAgent:
             branch_coverage=branch_cov,
             testing_limitations=limitations,
             results=results,
+            conclusive=len(inconclusive_reasons) == 0,
+            inconclusive_reasons=inconclusive_reasons,
         )
 
     @staticmethod
@@ -372,6 +400,7 @@ class TesterAgent:
         r_out: ExecutionOutcome,
     ) -> TestCaseResult:
         differences: list[str] = []
+        evidence_notes: list[str] = []
         exec_ok = c_out.executed and r_out.executed and not c_out.timed_out and not r_out.timed_out
 
         if not c_out.executed:
@@ -386,6 +415,8 @@ class TesterAgent:
             output_eq = TesterAgent._stdout_within_float_tolerance(c_stdout, r_stdout, tc.float_tolerance)
         if not output_eq:
             differences.append(f"stdout mismatch: C={c_stdout!r} vs Rust={r_stdout!r}")
+            if " ".join(c_stdout.split()) == " ".join(r_stdout.split()):
+                evidence_notes.append("Whitespace-only difference between C and Rust stdout.")
 
         c_stderr = c_out.stderr.replace("\r\n", "\n")
         r_stderr = r_out.stderr.replace("\r\n", "\n")
@@ -398,8 +429,6 @@ class TesterAgent:
             differences.append(f"exit_code mismatch: C={c_out.exit_code} vs Rust={r_out.exit_code}")
 
         if tc.is_ub_or_invalid_c:
-            # C execution on UB/invalid input is not a valid equivalence oracle;
-            # verify Rust handles the error input safely without crashing or hanging.
             behavioural_eq = r_out.executed and not r_out.timed_out
             if not behavioural_eq:
                 eq_class = "MISMATCH"
@@ -410,6 +439,35 @@ class TesterAgent:
         else:
             behavioural_eq = exec_ok and output_eq and stderr_eq and exit_eq
             eq_class = "BEHAVIOUR_PRESERVED" if behavioural_eq else "MISMATCH"
+
+        is_conclusive = not tc.is_ub_or_invalid_c and eq_class not in ("UNVERIFIABLE", "SAFER_BEHAVIOUR")
+
+        # Structured mismatch categorization
+        is_crash = (
+            "panicked at" in r_stderr
+            or "segmentation fault" in c_stderr.lower()
+            or c_out.exit_code < 0
+            or r_out.exit_code < 0
+            or (not c_out.executed and not c_out.timed_out)
+            or (not r_out.executed and not r_out.timed_out)
+        )
+        if c_out.timed_out or r_out.timed_out:
+            mismatch_cat = "timeout"
+        elif is_crash:
+            mismatch_cat = "runtime_crash"
+        elif tc.is_ub_or_invalid_c and (not output_eq or not exit_eq or not stderr_eq):
+            mismatch_cat = "ub_mismatch"
+        elif behavioural_eq:
+            mismatch_cat = "none"
+        elif not output_eq and tc.float_tolerance is not None:
+            mismatch_cat = "floating_point_mismatch"
+        elif not output_eq:
+            mismatch_cat = "output_mismatch"
+        elif not exit_eq:
+            mismatch_cat = "exit_code_mismatch"
+        else:
+            mismatch_cat = "io_mismatch"
+
         return TestCaseResult(
             test_case=tc,
             c_outcome=c_out,
@@ -420,6 +478,9 @@ class TesterAgent:
             behaviourally_equivalent=behavioural_eq,
             equivalence_classification=eq_class,  # type: ignore[arg-type]
             ub_reason=tc.ub_reason,
+            mismatch_category=mismatch_cat,  # type: ignore[arg-type]
+            is_conclusive=is_conclusive,
+            evidence_notes=evidence_notes,
             differences=differences,
         )
 

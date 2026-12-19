@@ -72,7 +72,7 @@ class BranchCoverageAnalyzer:
                     )
                     off = body_probe_offset(children[1])
                     if off is not None:
-                        insertions.append((off, bid))
+                        insertions.append((off, f' __c2rs_hit("{bid}");'))
 
                     if len(children) >= 3:
                         else_node = children[2]
@@ -92,19 +92,30 @@ class BranchCoverageAnalyzer:
                             )
                             eoff = body_probe_offset(else_node)
                             if eoff is not None:
-                                insertions.append((eoff, ebid))
+                                insertions.append((
+                                    eoff,
+                                    f' __c2rs_hit("{ebid}");'
+                                ))
                     else:
-                        # Implicit false path of an `if` without `else`
-                        fbid = next_id(resolved.name, line)
-                        branches.append(
-                            BranchInfo(
-                                branch_id=fbid,
-                                file=resolved.name,
-                                line=line,
-                                kind="if_false",
-                                description=f"false path of if ({cond_toks})",
+                        # An if without an else has an implicit false edge.
+                        # A synthetic else is safe unless the then-branch is
+                        # itself an if-statement (which could change dangling-else
+                        # binding).
+                        if children[1].kind != cindex.CursorKind.IF_STMT:
+                            fbid = next_id(resolved.name, line)
+                            branches.append(
+                                BranchInfo(
+                                    branch_id=fbid,
+                                    file=resolved.name,
+                                    line=line,
+                                    kind="if_false",
+                                    description=f"false path of if ({cond_toks})",
+                                )
                             )
-                        )
+                            insertions.append((
+                                children[1].extent.end.offset,
+                                f' else {{ __c2rs_hit("{fbid}"); }}'
+                            ))
 
                     visit(children[1])
                     if len(children) >= 3 and children[2].kind != cindex.CursorKind.IF_STMT:
@@ -138,7 +149,10 @@ class BranchCoverageAnalyzer:
                             or (kind == cindex.CursorKind.DEFAULT_STMT and len(c_kids) > 0 and c_kids[0].kind in (cindex.CursorKind.CASE_STMT, cindex.CursorKind.DEFAULT_STMT))
                         )
                         if not next_is_case:
-                            insertions.append((tok.extent.end.offset, bid))
+                            insertions.append((
+                                tok.extent.end.offset,
+                                f' __c2rs_hit("{bid}");'
+                            ))
                         break
 
             elif kind in (
@@ -160,7 +174,7 @@ class BranchCoverageAnalyzer:
                 if children:
                     off = body_probe_offset(children[-1])
                     if off is not None:
-                        insertions.append((off, bid))
+                        insertions.append((off, f' __c2rs_hit("{bid}");'))
 
             for child in node.get_children():
                 visit(child)
@@ -188,9 +202,12 @@ class BranchCoverageAnalyzer:
         raw_bytes = c_file_path.read_bytes()
         # Apply insertions in reverse byte-offset order so offsets stay valid
         buf = bytearray(raw_bytes)
-        for offset, bid in sorted(insertions, key=lambda x: x[0], reverse=True):
-            probe = f' __c2rs_hit("{bid}");'.encode("utf-8")
-            buf[offset:offset] = probe
+        for offset, snippet in sorted(
+            insertions,
+            key=lambda x: x[0],
+            reverse=True
+        ):
+            buf[offset:offset] = snippet.encode("utf-8")
 
         helper_header = (
             "#include <stdio.h>\n"

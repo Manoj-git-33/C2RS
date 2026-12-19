@@ -49,7 +49,30 @@ class TestCaseResult(BaseModel):
         "BEHAVIOUR_PRESERVED", "SAFER_BEHAVIOUR", "MISMATCH", "UNVERIFIABLE"
     ] = "BEHAVIOUR_PRESERVED"
     ub_reason: Optional[str] = None
+    mismatch_category: Literal[
+        "none",
+        "output_mismatch",
+        "exit_code_mismatch",
+        "runtime_crash",
+        "timeout",
+        "floating_point_mismatch",
+        "integer_overflow_mismatch",
+        "signedness_mismatch",
+        "memory_mismatch",
+        "io_mismatch",
+        "ub_mismatch",
+        "compilation_failure",
+    ] = "none"
+    is_conclusive: bool = True
+    evidence_notes: list[str] = Field(default_factory=list)
     differences: list[str] = Field(default_factory=list)
+    runtime_ub_status: Literal[
+        "NO_UB_DETECTED",
+        "UB_DETECTED",
+        "UNAVAILABLE",
+        "CHECK_FAILED",
+    ] = "UNAVAILABLE"
+    runtime_ub_details: list[str] = Field(default_factory=list)
 
 
 class BranchInfo(BaseModel):
@@ -93,3 +116,6 @@ class TestSuiteResult(BaseModel):
     fuzz_failures_saved: list[str] = Field(default_factory=list)
     testing_limitations: list[str] = Field(default_factory=list)
     results: list[TestCaseResult] = Field(default_factory=list)
+    blocked_tests: int = 0
+    conclusive: bool = True
+    inconclusive_reasons: list[str] = Field(default_factory=list)

@@ -14,6 +14,8 @@ class FunctionInfo(BaseModel):
     return_type: str = "void"
     parameters: list[str] = Field(default_factory=list)
     calls: list[str] = Field(default_factory=list)
+    is_variadic: bool = False
+    is_static: bool = False
     line_start: Optional[int] = None
     line_end: Optional[int] = None
 
@@ -25,7 +27,10 @@ class VariableInfo(BaseModel):
     data_type: str
     scope: Literal["global", "local", "parameter"] = "local"
     is_pointer: bool = False
+    pointer_depth: int = 0
     is_array: bool = False
+    storage_class: Literal["none", "static", "extern", "register", "auto"] = "none"
+    is_atomic: bool = False
 
 
 class DiagnosticInfo(BaseModel):
@@ -42,6 +47,7 @@ class MemorySafetyProfile(BaseModel):
 
     pointer_usage: bool = False
     pointer_declarations: list[str] = Field(default_factory=list)
+    max_pointer_depth: int = 0
     pointer_dereference_count: int = 0
     address_of_count: int = 0
     dynamic_allocation: bool = False
@@ -133,6 +139,7 @@ class TypeAnalysisProfile(BaseModel):
     char_strings: list[str] = Field(default_factory=list)
     const_qualifiers: list[str] = Field(default_factory=list)
     volatile_qualifiers: list[str] = Field(default_factory=list)
+    atomic_qualifiers: list[str] = Field(default_factory=list)
     integer_types: list[IntegerTypeInfo] = Field(default_factory=list)
 
 
@@ -151,11 +158,29 @@ class UBFinding(BaseModel):
         "invalid_pointer_arithmetic",
         "shift_operations",
         "type_conversion",
+        "evaluation_order",
+        "concurrency",
     ]
     severity: Literal["high", "medium", "low"] = "medium"
     certainty: Literal["definite", "potential"] = "potential"
+    classification: Literal[
+        "DEFINITE_UB",
+        "POTENTIAL_UB",
+        "RUNTIME_CONFIRMED_UB",
+        "IMPLEMENTATION_DEFINED",
+        "UNSPECIFIED_BEHAVIOUR",
+        "SAFE",
+        "UNKNOWN",
+    ] = "POTENTIAL_UB"
+    file: Optional[str] = None
     condition_context: Optional[str] = None
     line: Optional[int] = None
+    column: Optional[int] = None
+    affected_expression: str = ""
+    evidence: str = ""
+    root_cause: str = ""
+    confidence: Literal["high", "medium", "low"] = "medium"
+    detection_method: Literal["static_ast", "interprocedural_ast", "runtime_sanitizer"] = "static_ast"
     message: str
     rust_implication: str = ""
 
@@ -178,6 +203,7 @@ class ControlFlowProfile(BaseModel):
     loop_count: int = 0
     has_early_return: bool = False
     cyclomatic_complexity: int = 1
+    unreachable_lines: list[int] = Field(default_factory=list)
 
 
 class DataFlowEdge(BaseModel):
@@ -186,14 +212,20 @@ class DataFlowEdge(BaseModel):
     function_name: str
     source: str
     target: str
+    condition_context: Optional[str] = None
+    certainty: Literal["definite", "conditional"] = "definite"
+    line: Optional[int] = None
 
 
 class PointerAliasInfo(BaseModel):
-    """Tracks pointer-to-target aliasing and dereference mutations."""
+    """Tracks pointer-to-target aliasing, depth, reassignment, and dereference mutations."""
 
     function_name: str
     pointer_var: str
     points_to: str
+    pointer_depth: int = 1
+    reassigned: bool = False
+    redirection_targets: list[str] = Field(default_factory=list)
     modified_via_deref: bool = False
 
 
@@ -202,10 +234,16 @@ class FunctionSideEffects(BaseModel):
 
     function_name: str
     mutates_globals: list[str] = Field(default_factory=list)
+    mutates_static_locals: list[str] = Field(default_factory=list)
     mutates_pointer_params: list[str] = Field(default_factory=list)
+    aliased_writes: list[str] = Field(default_factory=list)
     performs_io: bool = False
     allocates_memory: bool = False
     frees_memory: bool = False
+    accesses_volatile: bool = False
+    accesses_atomic: bool = False
+    is_recursive: bool = False
+    calls_exit_or_abort: bool = False
     is_pure: bool = True
 
 
@@ -216,6 +254,30 @@ class CallGraphEdge(BaseModel):
     callee: str
     argument_count: int = 0
     passes_pointer_or_addr: bool = False
+    is_indirect_call: bool = False
+    line: Optional[int] = None
+
+
+class IntegerSemanticEvent(BaseModel):
+    """Tracks C integer conversions, promotions, narrowing, division, and shifts."""
+
+    function_name: str
+    category: str
+    source_type: str
+    target_type: str
+    line: Optional[int] = None
+    certainty: Literal["definite", "potential"] = "definite"
+    detail: str = ""
+
+
+class EvaluationOrderNote(BaseModel):
+    """Tracks C evaluation-order and sequencing semantics."""
+
+    function_name: str
+    category: Literal["well_defined", "unspecified_order", "unsequenced_ub"]
+    line: Optional[int] = None
+    certainty: Literal["definite", "potential"] = "potential"
+    detail: str = ""
 
 
 class SemanticAnalysisProfile(BaseModel):
@@ -226,6 +288,21 @@ class SemanticAnalysisProfile(BaseModel):
     pointer_aliases: list[PointerAliasInfo] = Field(default_factory=list)
     side_effects: list[FunctionSideEffects] = Field(default_factory=list)
     call_graph: list[CallGraphEdge] = Field(default_factory=list)
+    integer_semantics: list[IntegerSemanticEvent] = Field(default_factory=list)
+    evaluation_order_notes: list[EvaluationOrderNote] = Field(default_factory=list)
+
+
+class EmbeddedProfile(BaseModel):
+    """Embedded & hardware-specific C characteristics."""
+
+    is_embedded: bool = False
+    target_architecture: Optional[str] = None
+    embedded_indicators: list[str] = Field(default_factory=list)
+    mmio_registers: list[str] = Field(default_factory=list)
+    interrupt_handlers: list[str] = Field(default_factory=list)
+    timing_sensitive_constructs: list[str] = Field(default_factory=list)
+    requires_no_std: bool = False
+    has_allocator: bool = True
 
 
 class CAnalysisReport(BaseModel):
@@ -260,3 +337,4 @@ class CAnalysisReport(BaseModel):
     type_profile: TypeAnalysisProfile = Field(default_factory=TypeAnalysisProfile)
     ub_report: UBAnalysisReport = Field(default_factory=UBAnalysisReport)
     semantic_profile: SemanticAnalysisProfile = Field(default_factory=SemanticAnalysisProfile)
+    embedded_profile: EmbeddedProfile = Field(default_factory=EmbeddedProfile)

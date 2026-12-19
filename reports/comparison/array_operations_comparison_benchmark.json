@@ -1,0 +1,45 @@
+{
+  "benchmark_type": "same_source_dual_mode_comparison",
+  "generated_at": "2026-12-19T07:04:24.166960+00:00",
+  "source_file": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\examples\\intermediate\\array_operations.c",
+  "gemini_only": {
+    "success": true,
+    "elapsed_seconds": 12.6446,
+    "rust_file": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\output\\gemini_only\\array_operations.rs",
+    "source_lines": 37,
+    "rust_lines": 65,
+    "review_approved": true,
+    "review_confidence": 98,
+    "token_usage": {
+      "prompt_tokens": 19977,
+      "completion_tokens": 4248,
+      "total_tokens": 24225
+    },
+    "compiler_run": false,
+    "runtime_tests_run": false,
+    "report_json": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\reports\\gemini_only\\array_operations_gemini_only_report.json",
+    "report_markdown": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\reports\\gemini_only\\array_operations_gemini_only_report.md"
+  },
+  "verified_c2rs": {
+    "success": false,
+    "state": "FAILED",
+    "elapsed_seconds": 28.9444,
+    "rust_file": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\output\\verified\\array_operations.rs",
+    "source_lines": 37,
+    "rust_lines": 61,
+    "compiled": true,
+    "tests_total": 12,
+    "tests_passed": 11,
+    "tests_failed": 1,
+    "branch_coverage_percent": 100.0,
+    "verification_status": "BEHAVIOUR_MISMATCH",
+    "report_json": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\reports\\verified\\array_operations_report.json",
+    "report_markdown": "C:\\Users\\manoj\\OneDrive\\Documents\\C2RS\\reports\\verified\\array_operations_report.md"
+  },
+  "interpretation": [
+    "Gemini-only results are AI-reviewed and are not compiler/runtime verified.",
+    "Verified C2RS results use independent compilation and differential testing.",
+    "Elapsed times are end-to-end and may vary with model/API latency and retries.",
+    "Do not compare review confidence with test pass rate as if they were the same metric."
+  ]
+}
